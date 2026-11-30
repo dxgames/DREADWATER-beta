@@ -119,6 +119,16 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
   .dice-center-box{padding:5px 8px;margin:2px auto}
 }
 
+/* PANTALLA DE CARGA */
+#loading-screen{background:radial-gradient(ellipse at 50% 130%,#1b4a6b 0%,#0b1a2b 70%);z-index:500}
+.ld-title{color:#f1c40f;font-size:34px;font-weight:bold;text-shadow:3px 3px 0 #000;letter-spacing:4px;margin-bottom:46px;animation:floatTitle 3s ease-in-out infinite}
+.ld-sea{position:relative;width:min(78vw,520px);height:26px;background:#0a2236;border:3px solid #f1c40f;border-radius:6px;box-shadow:0 4px 0 #000}
+.ld-water{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:3px;background:repeating-linear-gradient(135deg,#2e86c1 0 10px,#3498db 10px 20px);background-size:28px 28px;animation:ldWaves .6s linear infinite}
+@keyframes ldWaves{to{background-position:28px 0}}
+.ld-ship{position:absolute;top:-38px;left:0;font-size:32px;line-height:1;transform:translateX(-50%);animation:ldBob 1s ease-in-out infinite}
+@keyframes ldBob{0%,100%{margin-top:0}50%{margin-top:-6px}}
+.ld-pct{margin-top:24px;color:#fff;font-weight:bold;font-size:16px;letter-spacing:2px;text-shadow:2px 2px 0 #000}
+.ld-tip{margin-top:12px;color:#f39c12;font-style:italic;font-size:14px;text-align:center;max-width:80vw;min-height:36px}
 </style>
 </head>
 <body>
@@ -140,6 +150,16 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
     <button class="menu-btn" onclick="showSettings()">AJUSTES</button>
     <button class="menu-btn" onclick="showHowTo()">CÓMO JUGAR</button>
     <button class="menu-btn" onclick="showAbout()">ACERCA DE</button>
+</div>
+
+<div id="loading-screen" class="ui-layer">
+    <div class="ld-title">DREADWATER</div>
+    <div class="ld-sea">
+        <div class="ld-water" id="ld-water"></div>
+        <div class="ld-ship" id="ld-ship">⛵</div>
+    </div>
+    <div class="ld-pct" id="ld-pct">ZARPANDO... 0%</div>
+    <div class="ld-tip" id="ld-tip"></div>
 </div>
 
 <div id="settings-menu" class="ui-layer">
@@ -276,7 +296,7 @@ document.getElementById('ver').textContent = VERSION;
 
 // === AJUSTES DE BALANCE (todo lo que se toca al balancear está aquí) ===
 const CFG = {
-    radar: 3500,                 // alcance del radar (unidades del mundo)
+    radar: 3000,                 // alcance del radar del Cazador (unidades del mundo)
     cooldown: 300000,            // enfriamiento de Fantasma y Cazador: 5 min (ms)
     dayFrames: 10800,            // duración del día: 3 min (180 s a 60 fps)
     nightFrames: 10800,          // duración de la noche: 3 min (180 s a 60 fps)
@@ -923,8 +943,35 @@ function updateStorm() {
 }
 
 // === MENÚS ===
+// JUGAR: muestra la pantalla de carga (barco navegando sobre las olas) y arranca cuando las imágenes están listas
+const LOAD_TIPS = ["⚓ Suelta el ancla para amarrar, excavar o inspeccionar", "🛌 Descansa en un puerto para guardar tu partida", "🗺️ Toca el minimapa para pausar y marcar un destino", "🌙 De noche el mar esconde cosas...", "🍾 Sin ron, la tripulación navega más lento", "💀 Los naufragios guardan botín... y trampas"];
+let loadingActive = false, firstLoad = true;
 function startGame() {
-    goLandscape(); hideAllMenus(); initAudio(); loadGame(); ui.controls.style.display = 'flex'; gameState = STATE.ROAMING;
+    if (loadingActive) return;
+    loadingActive = true;
+    goLandscape(); initAudio(); hideAllMenus();          // esto necesita el toque del jugador
+    const scr = $('loading-screen'), water = $('ld-water'), ship = $('ld-ship'), pct = $('ld-pct');
+    $('ld-tip').innerText = LOAD_TIPS[Math.floor(Math.random() * LOAD_TIPS.length)];
+    scr.classList.add('visible');
+    const t0 = performance.now(), minMs = firstLoad ? 1400 : 600, maxMs = 12000, imgs = Object.values(sprites);
+    firstLoad = false;
+    let shown = 0;
+    (function tick() {
+        const el = performance.now() - t0;
+        const ready = imgs.filter(im => im._err || (im.complete && im.naturalWidth > 0)).length / (imgs.length || 1);
+        const target = Math.min(ready, el / minMs);
+        shown = Math.min(target, shown + Math.max(0.006, (target - shown) * 0.3));
+        const p = Math.round(shown * 100);
+        water.style.width = p + '%'; ship.style.left = p + '%';
+        pct.innerText = p < 100 ? `ZARPANDO... ${p}%` : '¡ANCLAS ARRIBA!';
+        if (shown >= 0.995 || el >= maxMs) {           // si algo tarda demasiado, entra igual (las imágenes que falten usan su figura de respaldo)
+            water.style.width = '100%'; ship.style.left = '100%'; pct.innerText = '¡ANCLAS ARRIBA!';
+            setTimeout(() => { scr.classList.remove('visible'); loadingActive = false; beginGame(); }, 350);
+        } else setTimeout(tick, 50);
+    })();
+}
+function beginGame() {
+    loadGame(); ui.controls.style.display = 'flex'; gameState = STATE.ROAMING;
     updateAudioSettings(); showMsg("¡DREADWATER TE ESPERA!", "#f1c40f"); showHints();
 }
 function showHints() {
@@ -1436,7 +1483,7 @@ function renderPortMenu(screen, msg, col) {
             <div class="port-option active" onclick="exitPort()"><span>⛵ ZARPAR</span></div>`;
     } else if (screen === 'tavern') {
         h += say('"¿Una copa?"') + `<div class="port-option" onclick="buyRum()"><span>🥃 Comprar Ron (+5)</span><span>${portRumPrice()}G</span></div>`
-            + (currentPort && currentPort.type === 'big' ? `<div class="port-option" onclick="buyMap()"><span>🗺️ Comprar mapa del tesoro</span><span>200G</span></div>` : '')
+            + (currentPort && currentPort.type === 'big' ? `<div class="port-option" onclick="buyMap()"><span>🗺️ Comprar mapa del tesoro</span><span>1000G</span></div>` : '')
             + `<div class="port-option" onclick="renderPortMenu('missions')"><span>📜 Misiones</span></div>`
             + `<div class="port-option" onclick="openDiceGame()"><span>🎲 Jugar al dado mentiroso</span></div>`
             + `<div class="port-option active" onclick="renderPortMenu('main')"><span>🔙 Volver</span></div>`;
@@ -1500,8 +1547,8 @@ function buyRum() {
     player.inventory.gold -= p; player.inventory.rum += 5; sfx('coin'); renderPortMenu('tavern', '¡Ron!', '#2ecc71');
 }
 function buyMap() {
-    if (player.inventory.gold < 200) return renderPortMenu('tavern', 'Oro insuficiente', '#e74c3c');
-    player.inventory.gold -= 200; player.mapCount++; sfx('coin'); renderPortMenu('tavern', '¡Mapa comprado! Busca la X en tu minimapa', '#2ecc71');
+    if (player.inventory.gold < 1000) return renderPortMenu('tavern', 'Oro insuficiente', '#e74c3c');
+    player.inventory.gold -= 1000; player.mapCount++; sfx('coin'); renderPortMenu('tavern', '¡Mapa comprado! Busca la X en tu minimapa', '#2ecc71');
 }
 function repairShip() {
     if (player.hp >= player.maxHp) return renderPortMenu('shipyard', 'Tu barco está intacto', '#f39c12');
@@ -1747,7 +1794,7 @@ function update() {
         );
         stealBtn.style.display = canStealNow ? 'block' : 'none';
     }
-    if (gameState === STATE.ROAMING && activeMission && activeMission.kind === 'caza') { const t = huntTargetEnemy(); if (t) destination = { x: t.x, y: t.y }; } // la flecha sigue al objetivo
+    if (gameState === STATE.ROAMING && activeMission && activeMission.kind === 'caza' && !activeMission.sunk) { const t = huntTargetEnemy(); if (t) destination = { x: t.x, y: t.y, hunt: true }; else spawnHuntTarget(activeMission); } // la flecha sigue al objetivo; si una batalla de arena lo borró, vuelve a aparecer
     seagulls.forEach(g => {
         if (--g.timer <= 0) { g.state = gullState(g); g.timer = gullTimer(g.state); }
         let speed = g.cruise;
@@ -1860,7 +1907,7 @@ function update() {
         });
         if (!inRange) ui.actionBtn.style.display = 'none';
         islands.forEach(i => pushOut(i.x, i.y, i.radius - 20, i.radius - 15, -0.5));
-        if (destination && dist(player.gX, player.gY, destination.x, destination.y) < 260) { destination = null; updateDestBtn(); showMsg("📍 ¡Destino alcanzado!", "#2ecc71"); sfx('coin'); }
+        if (destination && !destination.hunt && dist(player.gX, player.gY, destination.x, destination.y) < 260) { destination = null; updateDestBtn(); showMsg("📍 ¡Destino alcanzado!", "#2ecc71"); sfx('coin'); }
         if (rumorMark && dist(rumorMark.x, rumorMark.y, player.gX, player.gY) < 300 && !wrecks.some(w => w.state === 'uninspected' && dist(player.gX, player.gY, w.x, w.y) < 500)) { rumorMark = null; showMsg("No hay nada aquí... el rumor era falso.", "#e74c3c"); }
         rocks.forEach(r => {
             if (!pushOut(r.x, r.y, r.size - 15, r.size, -0.8)) return;
@@ -2288,7 +2335,7 @@ function draw() {
         if (ultratumba) { ctx.fillStyle = 'rgba(46,204,113,0.6)'; ctx.beginPath(); ctx.arc(78, 64, 15, 0, Math.PI * 2); ctx.fill(); }
         ctx.fillStyle = 'white'; ctx.fillText(`🗺️ ${player.mapCount}`, 10, 70); ctx.fillText(isNight() ? '🌙' : '☀️', 70, 70);
 
-        const ms = 150, m = 10, mid = ms / 2, mapRange = 2300, scale = mid / mapRange * 0.93;   // radar con zoom: muestra 2300 m para que barcos e islas entren por el borde
+        const ms = 150, m = 10, mid = ms / 2, mapRange = 2600, scale = mid / mapRange * 0.93;   // radar con zoom: muestra 2600 m para que barcos e islas entren por el borde
         ctx.save(); ctx.translate(W - ms - m, m);
         // Minimapa redondo: todo queda recortado dentro del círculo
         ctx.beginPath(); ctx.arc(mid, mid, mid, 0, Math.PI * 2); ctx.clip();
@@ -2338,13 +2385,13 @@ function draw() {
         islands.forEach(i => { const dx = (i.x - player.gX) * scale, dy = (i.y - player.gY) * scale; if (inMap(dx, dy)) { ctx.font = "10px Arial"; ctx.fillText("🏝️", mid + dx - 4, mid + dy + 4); } });
         enemies.forEach(e => {
             const dx = (e.x - player.gX) * scale, dy = (e.y - player.gY) * scale; if (!inMap(dx, dy)) return;
-            const img = sprites[SPR[e.type] || 'shipSmall'], sz = 13;
+            const img = sprites[SPR[e.type] || 'shipSmall'], sz = 16;
             ctx.save(); ctx.translate(mid + dx, mid + dy); ctx.rotate(e.angle + Math.PI);
             if (e.type === 'ghost') ctx.globalAlpha = (Math.floor(gameTime * 10) % 2 === 0) ? 1 : 0.3;
             if (img && img.complete && img.naturalWidth > 0) ctx.drawImage(img, -sz / 2, -sz / 2, sz, sz);
-            else { ctx.fillStyle = "#e74c3c"; ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill(); }
+            else { ctx.fillStyle = "#e74c3c"; ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill(); }
             ctx.restore();
-            if (e.huntTarget) { ctx.strokeStyle = 'red'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(mid + dx, mid + dy, 10, 0, Math.PI * 2); ctx.stroke(); ctx.font = '10px Arial'; ctx.fillText('🎯', mid + dx - 5, mid + dy - 12); }
+            if (e.huntTarget) { ctx.strokeStyle = 'red'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(mid + dx, mid + dy, 12, 0, Math.PI * 2); ctx.stroke(); ctx.font = '10px Arial'; ctx.fillText('🎯', mid + dx - 5, mid + dy - 14); }
         });
         drawTriangle(ctx, mid, mid, 6, player.angle);
         ctx.restore();
