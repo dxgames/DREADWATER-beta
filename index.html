@@ -1234,14 +1234,14 @@ function updateProceduralSpawns() {
     if (hunterCD > 0) hunterCD -= STEP;
     if (ghostCD > 0) ghostCD -= STEP;
     if (krakenCD > 0) krakenCD -= STEP;
+    const hasType = t => enemies.some(e => e.type === t), ang = () => Math.random() * Math.PI * 2;
+    const gold = player.inventory.gold;
     // EL KRAKEN: se invoca navegando en círculos 3 veces (rumor de taberna)
     trackCircles();
     if (!krakenActive && krakenCD <= 0 && !hasType('kraken')) {
         const inStormEye = storm && getStormZone(player.gX, player.gY) === 'eye';
         if (Math.random() < (inStormEye ? 0.00008 : 0.000004)) summonKraken();
     }
-    const hasType = t => enemies.some(e => e.type === t), ang = () => Math.random() * Math.PI * 2;
-    const gold = player.inventory.gold;
 
     // EL CAZADOR: desde 6000 de oro, probabilidad bajísima que sube muy poco cada 1000
     if (gold >= CFG.hunterGold && hunterCD <= 0 && !hasType('hunter')) {
