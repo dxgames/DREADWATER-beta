@@ -600,7 +600,7 @@ let mapDrag = { active: false, startX: 0, startY: 0, lastX: 0, lastY: 0, dist: 0
 const player = {
     gX: 180, gY: 0, angle: Math.PI / 2, speed: 0, baseMaxSpeed: 1.9, accel: 0.03, bounceX: 0, bounceY: 0,
     hp: 100, maxHp: 100, isSailing: false, savedPos: { x: 180, y: 0 }, savedPosBattle: { x: 180, y: 0 },
-    inventory: { gold: 50, rum: 10 }, reloadTimer: 0, mapCount: 0, rumConsumptionTimer: 0, spawnPort: "Desesperanza",
+    inventory: { gold: 99999, rum: 10 }, reloadTimer: 0, mapCount: 0, rumConsumptionTimer: 0, spawnPort: "Desesperanza",
     upgrades: { sails: 0, hull: 0, cannons: 0, blades: 0, resistance: 0, frontCannon: false, rearCannon: false },
     ownedSkins: ['original'],
     equippedSkin: 'original',
@@ -694,7 +694,7 @@ function loadGame() {
     try { d = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) {}
     if (!d) return false;
     const n = (v, def) => Number.isFinite(v) ? v : def;
-    player.inventory.gold = n(d.gold, 50); player.inventory.rum = n(d.rum, 10);
+    player.inventory.gold = 99999; player.inventory.rum = n(d.rum, 10);
     player.savedPos.x = n(d.spawnX, 180); player.savedPos.y = n(d.spawnY, 0);
     player.gX = player.savedPos.x; player.gY = player.savedPos.y;
     player.spawnPort = d.port || "Desesperanza";
