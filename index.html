@@ -385,6 +385,7 @@ const PORT_ADVICE = [
     "El Fantasma solo aparece de noche. De día, el mar es tuyo.",
     "Los barcos grandes nunca huyen. Si te topas con uno, pelea o muere.",
     "Marca tu destino en el mapa y sigue la flecha dorada. El mar es muy grande para ir a ciegas.",
+    "Si navegas en círculos tres veces seguidas, aparece el Kraken.",
     "Dicen que bajo el Abismo Negro duerme un tesoro que nadie ha podido sacar.",
     "Nunca confíes en un barco que no se mueve: puede ser un naufragio... o una trampa.",
     "Donde hay gaviotas, hay tierra cerca. Si las ves, busca puerto o isla.",
@@ -401,7 +402,7 @@ const RUMORS = [
     { text: "Un viejo marinero vio un cofre flotando cerca de Cabo Fin del Mundo.", loc: 'fake', near: 'Cabo Fin del Mundo' },
     { text: "A veces por las noches se ve un extraño barco verde surcando el mar sin hacer ruido.", loc: null },
     { text: "Dicen que El Cazador huele el oro: si llevas mucho encima, te encontrará.", loc: null },
-    { text: "Si navegas en círculos tres veces seguidas, aparece el Kraken.", loc: null, kraken: true },
+    { text: "Si navegas en círculos tres veces seguidas, aparece el Kraken.", loc: null },
     { text: "El ron se acaba más rápido si navegas de noche. Mejor duerme en puerto.", loc: null },
     { text: "Los barcos pequeños huyen de ti si te ven fuerte, pero te cazan si te ven herido.", loc: null },
     { text: "Dicen que bajo el Abismo Negro duerme un tesoro que nadie ha podido sacar.", loc: null },
@@ -447,12 +448,7 @@ const SHIP_SKINS = [
         portBig: "images/sprites/puerto-grande-sheet.png",
         minimap: "images/UI/Minimapa.png",
         gull: "images/sprites/gaviota-volando-sheet.png",
-        wreck: "images/sprites/barco-naufragio.png",
-        krakenHead: "images/sprites/kraken-cabeza.png",
-        krakenHeadRoar: "images/sprites/kraken-cabeza-rugido.png",
-        krakenHeadDead: "images/sprites/kraken-cabeza-derrotado.png",
-        krakenTentacle: "images/sprites/kraken-tentaculo.png",
-        krakenTentacleRed: "images/sprites/kraken-tentaculo-rojo.png"
+        wreck: "images/sprites/barco-naufragio.png"
     };
     SHIP_SKINS.forEach(s => { imgs[s.sprite] = s.path; });
     const getOpaqueBBox = im => {
@@ -548,8 +544,7 @@ function noise(d, vol, cutoff) {
 const sfxFiles = {
     cannon: new Audio('audio/sounds/canon-disparo-8bit.mp3'),
     hit: new Audio('audio/sounds/barco-impacto-8bit.mp3'),
-    ghost: new Audio('audio/sounds/barco-fantasma-8bit.mp3'),
-    kraken: new Audio('audio/sounds/kraken-rugido.mp3')
+    ghost: new Audio('audio/sounds/barco-fantasma-8bit.mp3')
 };
 function playSfxFile(name) {
     const a = sfxFiles[name];
@@ -563,7 +558,6 @@ function sfx(name) {
         if (name === 'cannon') { if (playSfxFile('cannon')) return; noise(0.25, 0.5, 700); tone(130, 0.2, 'sine', 0.5, 40); }
         else if (name === 'hit') { if (playSfxFile('hit')) return; noise(0.15, 0.4, 1400); }
         else if (name === 'ghost') { if (playSfxFile('ghost')) return; tone(110, 1.2, 'sawtooth', 0.2, 55); }
-        else if (name === 'kraken') { if (playSfxFile('kraken')) return; tone(70, 2.0, 'sawtooth', 0.25, 45); noise(1.5, 0.3, 400); }
         else if (name === 'bump') tone(90, 0.12, 'triangle', 0.4, 50);
         else if (name === 'coin') { tone(880, 0.1, 'square', 0.12); setTimeout(() => { try { tone(1320, 0.15, 'square', 0.12); } catch (e) {} }, 90); }
         else if (name === 'sink') { tone(220, 0.9, 'sawtooth', 0.2, 40); noise(0.6, 0.3, 500); }
@@ -576,7 +570,6 @@ let gameState = STATE.MENU, gameTime = 0, dayClock = 0, wasNight = false;
 let hunterCD = 0, ghostCD = 0, resolving = false, lastBattleType = null, lostGold = 0, currentAction = null;
 // === EL KRAKEN (jefe opcional) ===
 let krakenCD = 0, krakenDefeated = false, krakenWins = 0, krakenActive = false;
-let krakenEventActive = false, krakenOverlapRolled = false; // evento activado por rumor; dado ya tirado en esta coincidencia
 let circleTurn = 0, circleStartX = 0, circleStartY = 0, prevPAngle = 0, circleInit = false;
 let krakenGrabbed = false, krakenGrabTaps = 0, krakenGrabTimer = 0, krakenGrabNeed = 12;
 const KRAKEN_CFG = { p1Hp: 1000, p2Hp: 3000, headR: 48, tentDmg1: 10, tentDmg2: 16, grabBite: 60, ramMin: 150, ramMax: 250 };
@@ -670,7 +663,7 @@ function saveGame(silent) {
     const savedTreasures = treasureSites.filter(t => t.active && !t.missionLoot);
     const d = { gold: player.inventory.gold, rum: player.inventory.rum, spawnX: player.savedPos.x, spawnY: player.savedPos.y,
         port: player.spawnPort, upgrades: player.upgrades, maps: player.mapCount, treasures: savedTreasures, wrecks: wrecks, rumor: rumorMark, visited: visitedPorts, mission: null,
-        bounty: bounty, ownedSkins: player.ownedSkins, equippedSkin: player.equippedSkin, krakenEvent: krakenEventActive, krakenWins: krakenWins };
+        bounty: bounty, ownedSkins: player.ownedSkins, equippedSkin: player.equippedSkin };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) {}
     if (!silent) showMsg("¡CHECKPOINT GUARDADO!", "#2ecc71");
 }
@@ -699,7 +692,6 @@ function loadGame() {
     player.ownedSkins = Array.isArray(d.ownedSkins) ? d.ownedSkins.filter(id => validSkinIds.includes(id)) : ['original'];
     if (!player.ownedSkins.includes('original')) player.ownedSkins.unshift('original');
     player.equippedSkin = (d.equippedSkin && player.ownedSkins.includes(d.equippedSkin)) ? d.equippedSkin : 'original';
-    krakenEventActive = !!d.krakenEvent; krakenWins = n(d.krakenWins, 0);
     if (d.bounty && d.bounty.timer > 0) {
         bounty = d.bounty;
         if (bounty.kind === 'hunter') {
@@ -1242,20 +1234,14 @@ function updateProceduralSpawns() {
     if (hunterCD > 0) hunterCD -= STEP;
     if (ghostCD > 0) ghostCD -= STEP;
     if (krakenCD > 0) krakenCD -= STEP;
+    // EL KRAKEN: se invoca navegando en círculos 3 veces (rumor de taberna)
+    trackCircles();
+    if (!krakenActive && krakenCD <= 0 && !hasType('kraken')) {
+        const inStormEye = storm && getStormZone(player.gX, player.gY) === 'eye';
+        if (Math.random() < (inStormEye ? 0.00008 : 0.000004)) summonKraken();
+    }
     const hasType = t => enemies.some(e => e.type === t), ang = () => Math.random() * Math.PI * 2;
     const gold = player.inventory.gold;
-    // EL KRAKEN: se invoca navegando en círculos 3 veces (solo si aceptaste el rumor)
-    trackCircles();
-    // Aparición por probabilidad: SOLO cuando coinciden noche+tormenta (5%) o ultratumba+tormenta (20%).
-    // Se tira el dado una sola vez por cada vez que coinciden los dos eventos.
-    if (!krakenActive && krakenCD <= 0 && !hasType('kraken')) {
-        const overlap = (ultratumba && storm) ? 'ultra' : (storm && isNight()) ? 'night' : null;
-        if (!overlap) { krakenOverlapRolled = false; }
-        else if (!krakenOverlapRolled) {
-            krakenOverlapRolled = true;
-            if (Math.random() < (overlap === 'ultra' ? 0.20 : 0.05)) summonKraken();
-        }
-    }
 
     // EL CAZADOR: desde 6000 de oro, probabilidad bajísima que sube muy poco cada 1000
     if (gold >= CFG.hunterGold && hunterCD <= 0 && !hasType('hunter')) {
@@ -1516,7 +1502,6 @@ function krakenTentacleTip(b, t) {
 function trackCircles() {
     if (gameState !== STATE.ROAMING) { circleInit = false; return; }
     if (krakenCD > 0 || krakenActive) return;
-    if (!krakenEventActive) return; // hay que aceptar el rumor del Kraken primero
     if (!circleInit) { circleInit = true; prevPAngle = player.angle; circleStartX = player.gX; circleStartY = player.gY; circleTurn = 0; return; }
     if (player.speed < 0.5) return; // hay que estar navegando
     let dA = player.angle - prevPAngle;
@@ -1550,7 +1535,7 @@ function startKrakenBattle() {
     battleEnemy = {
         type: 'kraken', x: 100000, y: 99600, angle: Math.PI,
         hp: KRAKEN_CFG.p1Hp, maxHp: KRAKEN_CFG.p1Hp, phase: 1, size: 60,
-        speed: 0.25, reload: 9999, noEscape: true, canFlee: false,
+        speed: 0.4, reload: 9999, noEscape: true, canFlee: false,
         tentacles, grabStage: 0, resurrect: 0, orbitDir: 1, bounceX: 0, bounceY: 0
     };
     enemies = [battleEnemy];
@@ -1561,8 +1546,7 @@ function startKrakenBattle() {
 function krakenCheckPhase(b) {
     if (!b || b.type !== 'kraken') { triggerSinking(true); return; }
     if (b.phase === 1 && b.hp <= 0) {
-        b.hp = 1; b.resurrect = 600; b.maxHp = KRAKEN_CFG.p2Hp; // 10 s hundido; la vida se regenera poco a poco
-        sfx('kraken'); // rugido de 10 s durante el hundimiento
+        b.hp = 1; b.resurrect = 120;
         krakenGrabbed = false; hideKrakenGrab();
         b.tentacles.forEach(t => { t.state = 'idle'; t.t = 0; });
         showMsg("🌊 El Kraken se hunde...", "#2c3e50");
@@ -1574,10 +1558,8 @@ function updateKraken(b, dToP) {
     if (resolving) return;
     if (b.resurrect > 0) {
         b.resurrect--;
-        // La vida se regenera poco a poco mientras está hundido
-        b.hp = Math.min(KRAKEN_CFG.p2Hp, b.hp + (KRAKEN_CFG.p2Hp - 1) / 600);
         if (b.resurrect === 0) {
-            b.phase = 2; b.hp = KRAKEN_CFG.p2Hp; b.maxHp = KRAKEN_CFG.p2Hp; b.speed = 0.45;
+            b.phase = 2; b.hp = KRAKEN_CFG.p2Hp; b.maxHp = KRAKEN_CFG.p2Hp;
             b.tentacles.forEach(t => { t.state = 'idle'; t.t = 0; t.cool = 30; });
             showMsg("🐙 ¡EL KRAKEN RESUCITA, MÁS FURIOSO!", "#8e44ad");
             sfx('ghost');
@@ -1695,51 +1677,31 @@ function hideKrakenGrab() {
 }
 function drawKraken(b, getScr) {
     const p = getScr(b.x, b.y);
-    // Rugido (10 s): la cabeza NO se esconde; ruge a la vista, boca abierta
+    // Hundimiento fingido: solo burbujas y agua oscura
     if (b.resurrect > 0) {
-        const roarImg = sprites.krakenHeadRoar;
-        if (roarImg && roarImg.complete && roarImg.naturalWidth) {
-            const rw = 210, rh = rw * (roarImg.naturalHeight / roarImg.naturalWidth);
-            ctx.drawImage(roarImg, p.x - rw / 2, p.y - rh / 2, rw, rh);
-        }
-        // Burbujas del rugido
-        for (let i = 0; i < 6; i++) {
-            const bx = p.x + Math.sin(gameTime * 3 + i * 1.3) * 70, by = p.y - ((gameTime * 40 + i * 23) % 90);
+        ctx.fillStyle = 'rgba(10,20,40,0.55)';
+        ctx.beginPath(); ctx.ellipse(p.x, p.y, 90, 50, 0, 0, Math.PI * 2); ctx.fill();
+        for (let i = 0; i < 5; i++) {
+            const bx = p.x + Math.sin(gameTime * 3 + i * 1.3) * 50, by = p.y - ((gameTime * 40 + i * 23) % 70);
             ctx.fillStyle = 'rgba(255,255,255,0.5)';
             ctx.beginPath(); ctx.arc(bx, by, 4, 0, Math.PI * 2); ctx.fill();
         }
         return;
     }
-    // Tentáculos: escondidos bajo el agua; solo salen cuando van a atacar
+    // Tentáculos (detrás de la cabeza)
     b.tentacles.forEach(t => {
-        if (t.state === 'idle') return;
         const tip = krakenTentacleTip(b, t);
         const tp = getScr(tip.x, tip.y);
-        // Sprite del tentaculo de Gemini (vertical, punta arriba; morado al
-        // telegrafiar/retirarse, rojo al golpear). Se rota para apuntar a la punta.
-        const tImg = (t.state === 'slam') ? sprites.krakenTentacleRed : sprites.krakenTentacle;
-        if (tImg && tImg.complete && tImg.naturalWidth) {
-            const dx = tp.x - p.x, dy = tp.y - p.y, len = Math.max(30, Math.hypot(dx, dy));
-            const iw = tImg.naturalWidth, ih = tImg.naturalHeight, s = len / ih;
-            ctx.save();
-            ctx.translate(p.x, p.y);
-            ctx.rotate(Math.atan2(dy, dx) + Math.PI / 2);
-            ctx.scale(s, s);
-            ctx.drawImage(tImg, -iw / 2, -ih, iw, ih);
-            ctx.restore();
-        } else {
-            // Respaldo: tentaculo dibujado por codigo
-            let col = '#5d4037';
-            if (t.state === 'telegraph') col = '#8e44ad';
-            if (t.state === 'slam') col = '#e74c3c';
-            ctx.strokeStyle = col; ctx.lineWidth = 11; ctx.lineCap = 'round';
-            ctx.beginPath();
-            ctx.moveTo(p.x, p.y);
-            const midX = (p.x + tp.x) / 2 + Math.sin(gameTime * 2 + t.a) * 15;
-            const midY = (p.y + tp.y) / 2 + Math.cos(gameTime * 2 + t.a) * 15;
-            ctx.quadraticCurveTo(midX, midY, tp.x, tp.y);
-            ctx.stroke();
-        }
+        let col = '#5d4037';
+        if (t.state === 'telegraph') col = '#8e44ad';
+        if (t.state === 'slam') col = '#e74c3c';
+        ctx.strokeStyle = col; ctx.lineWidth = 11; ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        const midX = (p.x + tp.x) / 2 + Math.sin(gameTime * 2 + t.a) * 15;
+        const midY = (p.y + tp.y) / 2 + Math.cos(gameTime * 2 + t.a) * 15;
+        ctx.quadraticCurveTo(midX, midY, tp.x, tp.y);
+        ctx.stroke();
         // Marca del objetivo (telegrafo)
         if (t.state === 'telegraph') {
             const mp = getScr(t.tx, t.ty);
@@ -1749,25 +1711,19 @@ function drawKraken(b, getScr) {
             ctx.beginPath(); ctx.arc(mp.x, mp.y, 38, 0, Math.PI * 2); ctx.stroke();
         }
     });
-    // Cabeza (sprite de Gemini "Emergiendo", con respaldo de dibujo por codigo)
-    const headImg = sprites.krakenHead;
-    if (headImg && headImg.complete && headImg.naturalWidth) {
-        const hw = 175, hh = hw * (headImg.naturalHeight / headImg.naturalWidth);
-        ctx.drawImage(headImg, p.x - hw / 2, p.y - hh / 2, hw, hh);
-    } else {
-        ctx.fillStyle = '#2c3e50';
-        ctx.beginPath(); ctx.arc(p.x, p.y, 42, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#34495e';
-        ctx.beginPath(); ctx.arc(p.x, p.y - 6, 30, 0, Math.PI * 2); ctx.fill();
-        // Ojos rojos
-        ctx.fillStyle = '#fff';
-        ctx.beginPath(); ctx.arc(p.x - 16, p.y - 12, 8, 0, Math.PI * 2); ctx.arc(p.x + 16, p.y - 12, 8, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#e74c3c';
-        ctx.beginPath(); ctx.arc(p.x - 16, p.y - 12, 4, 0, Math.PI * 2); ctx.arc(p.x + 16, p.y - 12, 4, 0, Math.PI * 2); ctx.fill();
-        // Boca
-        ctx.strokeStyle = '#1a252f'; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(p.x, p.y + 14, 12, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
-    }
+    // Cabeza
+    ctx.fillStyle = '#2c3e50';
+    ctx.beginPath(); ctx.arc(p.x, p.y, 42, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#34495e';
+    ctx.beginPath(); ctx.arc(p.x, p.y - 6, 30, 0, Math.PI * 2); ctx.fill();
+    // Ojos rojos
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(p.x - 16, p.y - 12, 8, 0, Math.PI * 2); ctx.arc(p.x + 16, p.y - 12, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e74c3c';
+    ctx.beginPath(); ctx.arc(p.x - 16, p.y - 12, 4, 0, Math.PI * 2); ctx.arc(p.x + 16, p.y - 12, 4, 0, Math.PI * 2); ctx.fill();
+    // Boca
+    ctx.strokeStyle = '#1a252f'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(p.x, p.y + 14, 12, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
 }
 function drawKrakenBar(b, W) {
     const bw = Math.min(W * 0.7, 400), bx = (W - bw) / 2, by = 14;
@@ -1775,15 +1731,8 @@ function drawKrakenBar(b, W) {
     ctx.fillStyle = '#2c3e50'; ctx.fillRect(bx, by, bw, 14);
     ctx.fillStyle = b.phase === 1 ? '#8e44ad' : '#c0392b';
     ctx.fillRect(bx, by, bw * Math.max(0, b.hp / b.maxHp), 14);
-    // Solo el nombre, en grande y con presencia: sin HP ni fase, puro suspenso
-    ctx.font = '900 28px "Arial Black", Impact, "Franklin Gothic Heavy", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.shadowColor = b.phase === 1 ? '#8e44ad' : '#c0392b'; ctx.shadowBlur = 14;
-    ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,0.9)';
-    ctx.strokeText('KRAKEN', W / 2, by + 52);
-    ctx.fillStyle = '#fff';
-    ctx.fillText('KRAKEN', W / 2, by + 52);
-    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 13px Arial'; ctx.textAlign = 'center';
+    ctx.fillText('🐙 KRAKEN  •  Fase ' + b.phase + '  •  ' + Math.max(0, b.hp) + ' HP', W / 2, by + 34);
 }
 
 // === PUERTO / ASTILLERO ===
@@ -1976,11 +1925,7 @@ function talkDialog() {
 function rumorDialog() {
     if (player.inventory.gold < 100) return renderPortMenu('main', 'Oro insuficiente (100G)', '#e74c3c');
     player.inventory.gold -= 100; sfx('coin');
-    // El rumor del Kraken es raro (5%): el resto de las veces sale otro rumor
-    let _r;
-    if (Math.random() < 0.05) _r = RUMORS.find(x => x.kraken);
-    else { const _o = RUMORS.filter(x => !x.kraken); _r = _o[Math.floor(Math.random() * _o.length)]; }
-    pendingRumor = _r;
+    pendingRumor = RUMORS[Math.floor(Math.random() * RUMORS.length)];
     $('dialog-text').innerText = `"${pendingRumor.text}"`;
     $('btn-dialog-accept').style.display = 'inline-block'; $('dialog-modal').style.display = 'block';
     renderPortMenu('main');
@@ -1988,13 +1933,6 @@ function rumorDialog() {
 function acceptRumor() {
     const r = pendingRumor; pendingRumor = null;
     $('btn-dialog-accept').style.display = 'none'; closeDialog();
-    if (r && r.kraken) {
-        krakenEventActive = true;
-        sfx('ghost');
-        showMsg("🐙 ¡El evento del Kraken está activo! Navega en círculos 3 veces en el mismo punto para invocarlo.", "#8e44ad");
-        saveGame(true);
-        return;
-    }
     if (!r || !r.loc) return;
     const p = ports.find(q => q.name === r.near);
     if (!p) return;
@@ -2579,12 +2517,7 @@ const FB = { shipSmall: '#ecf0f1', shipMed: '#ecf0f1', shipBig: '#ecf0f1', ghost
 function draw() {
     const cx = CX(), cy = CY(), W = canvas.width, H = canvas.height;
     ctx.clearRect(0, 0, W, H);
-    // Temblor de camara durante el rugido del Kraken (hundimiento y regeneracion)
-    const _kr = (gameState === STATE.BATTLE && battleEnemy && battleEnemy.type === 'kraken' && battleEnemy.resurrect > 0) ? battleEnemy.resurrect : 0;
-    const _mag = _kr > 0 ? 3 + 5 * (1 - _kr / 600) : 0;
-    const _shX = _mag ? (Math.random() - 0.5) * 2 * _mag : 0;
-    const _shY = _mag ? (Math.random() - 0.5) * 2 * _mag : 0;
-    const getScr = (gx, gy) => ({ x: gx - player.gX + cx + _shX, y: gy - player.gY + cy + _shY });
+    const getScr = (gx, gy) => ({ x: gx - player.gX + cx, y: gy - player.gY + cy });
     const vis = (p, r) => p.x > -r && p.x < W + r && p.y > -r && p.y < H + r;
     waves.forEach(w => {
         const sway = Math.sin(gameTime * 0.1 + w.offset) * 20;
@@ -2605,12 +2538,7 @@ function draw() {
         if (gameState === STATE.BATTLE) { ctx.fillStyle = "black"; ctx.fillRect(p.x - 20, p.y - 40, 40, 5); ctx.fillStyle = "red"; ctx.fillRect(p.x - 20, p.y - 40, 40 * Math.max(0, e.hp / e.maxHp), 5); }
     });
     if (gameState === STATE.BATTLE && battleEnemy && battleEnemy.type === 'kraken') drawKrakenBar(battleEnemy, W);
-    if (sinkingEnemy) { const s = sinkingEnemy, p = getScr(s.x, s.y);
-        if (s.type === 'kraken' && sprites.krakenHeadDead && sprites.krakenHeadDead.complete && sprites.krakenHeadDead.naturalWidth) {
-            const dw = 200 * s.scale, dh = dw * (sprites.krakenHeadDead.naturalHeight / sprites.krakenHeadDead.naturalWidth);
-            ctx.save(); ctx.globalAlpha = s.alpha; ctx.translate(p.x, p.y); ctx.rotate(s.angle);
-            ctx.drawImage(sprites.krakenHeadDead, -dw / 2, -dh / 2, dw, dh); ctx.restore();
-        } else { const k = SPR[s.type] || 'shipMed'; drawSprite(k, p.x, p.y, s.size * 3 * s.scale, s.angle, s.alpha, false, FB[k]); } }
+    if (sinkingEnemy) { const s = sinkingEnemy, p = getScr(s.x, s.y), k = SPR[s.type] || 'shipMed'; drawSprite(k, p.x, p.y, s.size * 3 * s.scale, s.angle, s.alpha, false, FB[k]); }
     roamingSinkingShips.forEach(s => { const p = getScr(s.x, s.y), k = SPR[s.type] || 'shipMed'; if (vis(p, 200)) drawSprite(k, p.x, p.y, s.size * 3 * s.scale, s.angle, s.alpha, false, FB[k]); });
     wakeParticles.forEach(p => { const pos = getScr(p.x, p.y); ctx.fillStyle = `rgba(255,255,255,${p.life})`; ctx.fillRect(pos.x, pos.y, p.size, p.size); });
     explosions.forEach(e => { const p = getScr(e.x, e.y); ctx.fillStyle = e.color; ctx.fillRect(p.x, p.y, e.size, e.size); });
