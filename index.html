@@ -426,7 +426,9 @@ const SHIP_SKINS = [
     { id: 'dorado',    name: 'Pirata Dorado',    rarity: 'Muy Raro',   color: '#f1c40f', price: 50000, path: 'images/skins/barco-pirata-dorado.png',    sprite: 'skin_dorado',    reqBigPort: true },
     { id: 'nocturno',  name: 'Pirata Nocturno',  rarity: 'Muy Raro',   color: '#9b59b6', price: 55000, path: 'images/skins/barco-pirata-nocturno.png',  sprite: 'skin_nocturno',  reqBigPort: true, reqNight: true },
     { id: 'espectral', name: 'Pirata Espectral', rarity: 'Muy Raro',   color: '#1abc9c', price: 60000, path: 'images/skins/barco-pirata-espectral.png', sprite: 'skin_espectral', reqBigPort: true, reqNight: true, reqUltratumba: true },
-    { id: 'fantasma',  name: 'Barco Fantasma',   rarity: 'Especial',   color: '#2ecc71', price: 0,     path: 'images/skins/barco-fantasma.png',         sprite: 'skin_fantasma',  secret: true }
+    { id: 'fantasma',  name: 'Barco Fantasma',   rarity: 'Especial',   color: '#2ecc71', price: 0,     path: 'images/skins/barco-fantasma.png',         sprite: 'skin_fantasma',  secret: true },
+    { id: 'kraken',    name: 'Azote del Kraken',  rarity: 'Secreto',    color: '#8e44ad', price: 0,     path: 'images/skins/barco-fantasma.png',         sprite: 'skin_fantasma',  secret: true },
+    { id: 'abismo',    name: 'Navío del Abismo',  rarity: 'Secreto',    color: '#2c3e50', price: 0,     path: 'images/skins/barco-fantasma.png',         sprite: 'skin_fantasma',  secret: true }
 ];
 
 (function loadAssets() {
@@ -566,6 +568,11 @@ function sfx(name) {
 const STATE = { MENU: 0, ROAMING: 1, BATTLE: 2, PORT: 3, SINKING: 4, MAP: 5 };
 let gameState = STATE.MENU, gameTime = 0, dayClock = 0, wasNight = false;
 let hunterCD = 0, ghostCD = 0, resolving = false, lastBattleType = null, lostGold = 0, currentAction = null;
+// === EL KRAKEN (jefe opcional) ===
+let krakenCD = 0, krakenDefeated = false, krakenWins = 0, krakenActive = false;
+let circleTurn = 0, circleStartX = 0, circleStartY = 0, prevPAngle = 0, circleInit = false;
+let krakenGrabbed = false, krakenGrabTaps = 0, krakenGrabTimer = 0, krakenGrabNeed = 12;
+const KRAKEN_CFG = { p1Hp: 1000, p2Hp: 3000, headR: 48, tentDmg1: 10, tentDmg2: 16, grabBite: 60, ramMin: 150, ramMax: 250 };
 let ultratumba = false, ultratumbaTimer = 0; // evento noche de ultratumba
 // Misiones de taberna (beta 0.5.0): una activa a la vez, se guarda en el checkpoint
 let activeMission = null, offeredMissions = [];
@@ -1226,6 +1233,13 @@ function updateProceduralSpawns() {
     if (gameState !== STATE.ROAMING) return;
     if (hunterCD > 0) hunterCD -= STEP;
     if (ghostCD > 0) ghostCD -= STEP;
+    if (krakenCD > 0) krakenCD -= STEP;
+    // EL KRAKEN: se invoca navegando en círculos 3 veces (rumor de taberna)
+    trackCircles();
+    if (!krakenActive && krakenCD <= 0 && !hasType('kraken')) {
+        const inStormEye = storm && getStormZone(player.gX, player.gY) === 'eye';
+        if (Math.random() < (inStormEye ? 0.00008 : 0.000004)) summonKraken();
+    }
     const hasType = t => enemies.some(e => e.type === t), ang = () => Math.random() * Math.PI * 2;
     const gold = player.inventory.gold;
 
@@ -1412,6 +1426,14 @@ function triggerSinking(win) {
     const t = battleEnemy.type;
     onShipSunk(battleEnemy);
     if (t === 'ghost') { gold = 10000; rum = 100; maps = 3; msg = "¡FANTASMA HUNDIDO!"; if (battleEnemy.buffed) { gold *= 2; rum *= 2; maps *= 2; msg = "¡FANTASMA DE ULTRATUMBA HUNDIDO!"; } }
+    else if (t === 'kraken') {
+        gold = 25000 + Math.floor(Math.random() * 5000); rum = 50 + Math.floor(Math.random() * 50); maps = 2; msg = "🐙 ¡KRAKEN DERROTADO!";
+        krakenWins++;
+        if (!player.ownedSkins.includes('kraken')) {
+            player.ownedSkins.push('kraken');
+            showMsg("🎨 ¡Nueva skin desbloqueada: Azote del Kraken!", "#8e44ad");
+        }
+    }
     else if (t === 'hunter') { gold = 2000; rum = Math.floor(Math.random() * 11) + 10; maps = 1; }
     else if (t === 'big') { gold = 150; rum = Math.floor(Math.random() * 6) + 5; if (Math.random() < 0.1) maps = 1; }
     else if (t === 'med') { gold = 100; rum = Math.floor(Math.random() * 5) + 1; if (Math.random() < 0.05) maps = 1; }
@@ -1437,6 +1459,7 @@ function endBattle(win, escaped, whoEscaped, gold = 0, rum = 0, maps = 0, winMsg
     ui.resultScreen.classList.add('visible'); playMusic(null);
     if (lastBattleType === 'ghost') ghostCD = CFG.cooldown;      // enfriamiento de 5 min
     if (lastBattleType === 'hunter') hunterCD = CFG.cooldown;
+    if (lastBattleType === 'kraken') { krakenCD = CFG.cooldown * 3; krakenActive = false; krakenGrabbed = false; hideKrakenGrab(); }
     lastBattleType = null;
     const title = $('result-title'), loot = $('result-loot'), btn = $('btn-continue');
     if (escaped) { title.innerText = "FIN DEL COMBATE"; title.style.color = "#3498db"; loot.innerHTML = whoEscaped === 'player' ? "HAS ESCAPADO" : "EL ENEMIGO ESCAPÓ"; }
@@ -1455,6 +1478,261 @@ function endBattle(win, escaped, whoEscaped, gold = 0, rum = 0, maps = 0, winMsg
         keys.Left = keys.Right = false;
         gameState = STATE.ROAMING; ui.resultScreen.classList.remove('visible'); ui.controls.style.display = 'flex'; playDayNightMusic();
     };
+}
+
+
+// ============ EL KRAKEN ============
+function makeKrakenTentacle(a) {
+    return { a, len: 130 + Math.random() * 60, state: 'idle', t: 0, tx: 0, ty: 0, cool: 60 + Math.random() * 120 };
+}
+function krakenTentacleTip(b, t) {
+    const bx = b.x, by = b.y;
+    if (t.state === 'idle') {
+        const sway = Math.sin(gameTime * 2 + t.a * 3) * 20;
+        return { x: bx + Math.cos(t.a) * (t.len * 0.6) + sway, y: by + Math.sin(t.a) * (t.len * 0.6) };
+    }
+    if (t.state === 'telegraph') {
+        return { x: bx + Math.cos(t.a) * t.len, y: by + Math.sin(t.a) * t.len - 30 };
+    }
+    if (t.state === 'slam' || t.state === 'retract') {
+        return { x: t.tx, y: t.ty };
+    }
+    return { x: bx + Math.cos(t.a) * t.len, y: by + Math.sin(t.a) * t.len };
+}
+function trackCircles() {
+    if (gameState !== STATE.ROAMING) { circleInit = false; return; }
+    if (krakenCD > 0 || krakenActive) return;
+    if (!circleInit) { circleInit = true; prevPAngle = player.angle; circleStartX = player.gX; circleStartY = player.gY; circleTurn = 0; return; }
+    if (player.speed < 0.5) return; // hay que estar navegando
+    let dA = player.angle - prevPAngle;
+    while (dA > Math.PI) dA -= Math.PI * 2;
+    while (dA < -Math.PI) dA += Math.PI * 2;
+    prevPAngle = player.angle;
+    if (dist(player.gX, player.gY, circleStartX, circleStartY) > 700) {
+        circleStartX = player.gX; circleStartY = player.gY; circleTurn = 0; return;
+    }
+    circleTurn += dA;
+    if (Math.abs(circleTurn) >= Math.PI * 2 * 3) {
+        circleTurn = 0; circleInit = false;
+        summonKraken();
+    }
+}
+function summonKraken() {
+    if (krakenActive || gameState !== STATE.ROAMING) return;
+    krakenActive = true;
+    startKrakenBattle();
+}
+function startKrakenBattle() {
+    resolving = false; lastBattleType = 'kraken';
+    player.savedPosBattle = { x: player.gX, y: player.gY };
+    gameState = STATE.BATTLE;
+    player.gX = 100000; player.gY = 100000; player.angle = 0; player.speed = 0.5;
+    player.isSailing = false; ui.anchorBtn.classList.remove('sailing');
+    ui.actionBtn.style.display = 'none'; currentAction = null;
+    projectiles = []; sinkingEnemy = null;
+    const tentacles = [];
+    for (let i = 0; i < 8; i++) tentacles.push(makeKrakenTentacle(i * Math.PI / 4));
+    battleEnemy = {
+        type: 'kraken', x: 100000, y: 99600, angle: Math.PI,
+        hp: KRAKEN_CFG.p1Hp, maxHp: KRAKEN_CFG.p1Hp, phase: 1, size: 60,
+        speed: 0.4, reload: 9999, noEscape: true, canFlee: false,
+        tentacles, grabStage: 0, resurrect: 0, orbitDir: 1, bounceX: 0, bounceY: 0
+    };
+    enemies = [battleEnemy];
+    ui.fireControls.style.display = 'flex';
+    showMsg("🐙 ¡EL KRAKEN HA DESPERTADO!", "#8e44ad");
+    playMusic('ghost'); sfx('ghost');
+}
+function krakenCheckPhase(b) {
+    if (!b || b.type !== 'kraken') { triggerSinking(true); return; }
+    if (b.phase === 1 && b.hp <= 0) {
+        b.hp = 1; b.resurrect = 120;
+        krakenGrabbed = false; hideKrakenGrab();
+        b.tentacles.forEach(t => { t.state = 'idle'; t.t = 0; });
+        showMsg("🌊 El Kraken se hunde...", "#2c3e50");
+        return;
+    }
+    if (b.phase === 2 && b.hp <= 0) triggerSinking(true);
+}
+function updateKraken(b, dToP) {
+    if (resolving) return;
+    if (b.resurrect > 0) {
+        b.resurrect--;
+        if (b.resurrect === 0) {
+            b.phase = 2; b.hp = KRAKEN_CFG.p2Hp; b.maxHp = KRAKEN_CFG.p2Hp;
+            b.tentacles.forEach(t => { t.state = 'idle'; t.t = 0; t.cool = 30; });
+            showMsg("🐙 ¡EL KRAKEN RESUCITA, MÁS FURIOSO!", "#8e44ad");
+            sfx('ghost');
+        }
+        return;
+    }
+    if (krakenGrabbed) { updateKrakenGrab(b); return; }
+    if (b.phase === 2) checkKrakenGrab(b);
+    const activeCount = b.phase === 1 ? 8 : Math.max(1, Math.ceil(b.hp / 375));
+    b.tentacles.forEach((t, i) => {
+        if (b.phase === 2 && i >= activeCount) { t.state = 'idle'; t.t = 0; return; }
+        updateKrakenTentacle(b, t, dToP);
+    });
+}
+function updateKrakenTentacle(b, t, dToP) {
+    const isP2 = b.phase === 2;
+    const teleTime = isP2 ? 30 : 50, slamTime = 12, retractTime = 30;
+    t.cool--;
+    if (t.state === 'idle') {
+        if (t.cool <= 0 && dToP < 520) {
+            const err = 40;
+            t.tx = player.gX + (Math.random() * err * 2 - err);
+            t.ty = player.gY + (Math.random() * err * 2 - err);
+            t.state = 'telegraph'; t.t = teleTime;
+        }
+    } else if (t.state === 'telegraph') {
+        t.t--;
+        if (t.t <= 0) { t.state = 'slam'; t.t = slamTime; }
+    } else if (t.state === 'slam') {
+        if (t.t === slamTime) {
+            if (dist(player.gX, player.gY, t.tx, t.ty) < 45) {
+                const dmg = isP2 ? KRAKEN_CFG.tentDmg2 : KRAKEN_CFG.tentDmg1;
+                player.hp -= Math.max(1, dmg - player.upgrades.hull);
+                vibrate(200); sfx('hit'); spawnExplosion(t.tx, t.ty, '#8e44ad');
+                if (player.hp <= 0) triggerSinking(false);
+            } else {
+                spawnExplosion(t.tx, t.ty, '#7f8c8d');
+            }
+        }
+        t.t--;
+        if (t.t <= 0) { t.state = 'retract'; t.t = retractTime; }
+    } else if (t.state === 'retract') {
+        t.t--;
+        if (t.t <= 0) { t.state = 'idle'; t.cool = (isP2 ? 40 : 90) + Math.random() * 80; }
+    }
+    // Embestida de tentáculo con Navajas: solo mientras el tentáculo está levantado
+    // (telegrafo). Si ya está golpeando, el golpe cae y no se puede cancelar.
+    if (t.state === 'telegraph' && (player.upgrades.blades || 0) > 0) {
+        const tip = krakenTentacleTip(b, t);
+        if (dist(player.gX, player.gY, tip.x, tip.y) < 40) {
+            const dmg = KRAKEN_CFG.ramMin + Math.floor(Math.random() * (KRAKEN_CFG.ramMax - KRAKEN_CFG.ramMin));
+            b.hp -= dmg;
+            spawnExplosion(tip.x, tip.y, '#f1c40f'); sfx('hit');
+            showMsg("⚔️ ¡Navajas! -" + dmg + " HP al Kraken", "#f1c40f");
+            t.state = 'retract'; t.t = 20;
+            krakenCheckPhase(b);
+        }
+    }
+}
+function checkKrakenGrab(b) {
+    if (krakenGrabbed || b.resurrect > 0) return;
+    const hp = b.hp;
+    let shouldGrab = false;
+    if (b.grabStage === 0 && hp < 2700) shouldGrab = true;
+    else if (b.grabStage === 1 && hp < 1800 && hp >= 900 && Math.random() < 0.5) shouldGrab = true;
+    else if (b.grabStage === 2 && hp > 750 && Math.random() < 0.02) shouldGrab = true;
+    if (shouldGrab) startKrakenGrab(b);
+}
+function startKrakenGrab(b) {
+    b.grabStage++;
+    krakenGrabbed = true;
+    krakenGrabNeed = Math.max(6, 12 - (player.upgrades.blades || 0) * 2);
+    krakenGrabTaps = 0;
+    krakenGrabTimer = 240;
+    ui.actionBtn.style.display = 'block';
+    ui.actionBtn.innerText = "💪 ¡FORCEJEAR! (0/" + krakenGrabNeed + ")";
+    currentAction = krakenGrabTap;
+    showMsg("🐙 ¡EL KRAKEN TE ATRAPÓ! ¡FORCEJEA!", "#8e44ad");
+    sfx('hit');
+}
+function krakenGrabTap() {
+    if (!krakenGrabbed) return;
+    krakenGrabTaps++;
+    ui.actionBtn.innerText = "💪 ¡FORCEJEAR! (" + krakenGrabTaps + "/" + krakenGrabNeed + ")";
+    if (krakenGrabTaps >= krakenGrabNeed) krakenGrabEnd(true);
+}
+function updateKrakenGrab(b) {
+    krakenGrabTimer--;
+    player.speed = 0;
+    if (krakenGrabTimer <= 0) krakenGrabEnd(false);
+}
+function krakenGrabEnd(win) {
+    const b = battleEnemy;
+    krakenGrabbed = false;
+    hideKrakenGrab();
+    if (!b) return;
+    if (win) {
+        b.hp = Math.max(375, Math.floor((b.hp - 1) / 375) * 375);
+        showMsg("💪 ¡Arrancaste el tentáculo!", "#2ecc71");
+        spawnExplosion(b.x, b.y, '#2ecc71'); sfx('hit');
+        krakenCheckPhase(b);
+    } else {
+        const bite = Math.max(1, KRAKEN_CFG.grabBite - 5 * (player.upgrades.hull || 0));
+        player.hp -= bite;
+        vibrate(400); sfx('hit');
+        const a = Math.atan2(player.gY - b.y, player.gX - b.x);
+        player.gX += Math.cos(a) * 120; player.gY += Math.sin(a) * 120;
+        showMsg("🐙 ¡Mordida del Kraken! -" + bite + " HP", "#c0392b");
+        if (player.hp <= 0) triggerSinking(false);
+    }
+}
+function hideKrakenGrab() {
+    if (ui.actionBtn) ui.actionBtn.style.display = 'none';
+    currentAction = null;
+}
+function drawKraken(b, getScr) {
+    const p = getScr(b.x, b.y);
+    // Hundimiento fingido: solo burbujas y agua oscura
+    if (b.resurrect > 0) {
+        ctx.fillStyle = 'rgba(10,20,40,0.55)';
+        ctx.beginPath(); ctx.ellipse(p.x, p.y, 90, 50, 0, 0, Math.PI * 2); ctx.fill();
+        for (let i = 0; i < 5; i++) {
+            const bx = p.x + Math.sin(gameTime * 3 + i * 1.3) * 50, by = p.y - ((gameTime * 40 + i * 23) % 70);
+            ctx.fillStyle = 'rgba(255,255,255,0.5)';
+            ctx.beginPath(); ctx.arc(bx, by, 4, 0, Math.PI * 2); ctx.fill();
+        }
+        return;
+    }
+    // Tentáculos (detrás de la cabeza)
+    b.tentacles.forEach(t => {
+        const tip = krakenTentacleTip(b, t);
+        const tp = getScr(tip.x, tip.y);
+        let col = '#5d4037';
+        if (t.state === 'telegraph') col = '#8e44ad';
+        if (t.state === 'slam') col = '#e74c3c';
+        ctx.strokeStyle = col; ctx.lineWidth = 11; ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        const midX = (p.x + tp.x) / 2 + Math.sin(gameTime * 2 + t.a) * 15;
+        const midY = (p.y + tp.y) / 2 + Math.cos(gameTime * 2 + t.a) * 15;
+        ctx.quadraticCurveTo(midX, midY, tp.x, tp.y);
+        ctx.stroke();
+        // Marca del objetivo (telegrafo)
+        if (t.state === 'telegraph') {
+            const mp = getScr(t.tx, t.ty);
+            ctx.fillStyle = 'rgba(142,68,173,0.25)';
+            ctx.beginPath(); ctx.arc(mp.x, mp.y, 38, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = 'rgba(142,68,173,0.8)'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(mp.x, mp.y, 38, 0, Math.PI * 2); ctx.stroke();
+        }
+    });
+    // Cabeza
+    ctx.fillStyle = '#2c3e50';
+    ctx.beginPath(); ctx.arc(p.x, p.y, 42, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#34495e';
+    ctx.beginPath(); ctx.arc(p.x, p.y - 6, 30, 0, Math.PI * 2); ctx.fill();
+    // Ojos rojos
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(p.x - 16, p.y - 12, 8, 0, Math.PI * 2); ctx.arc(p.x + 16, p.y - 12, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e74c3c';
+    ctx.beginPath(); ctx.arc(p.x - 16, p.y - 12, 4, 0, Math.PI * 2); ctx.arc(p.x + 16, p.y - 12, 4, 0, Math.PI * 2); ctx.fill();
+    // Boca
+    ctx.strokeStyle = '#1a252f'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(p.x, p.y + 14, 12, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+}
+function drawKrakenBar(b, W) {
+    const bw = Math.min(W * 0.7, 400), bx = (W - bw) / 2, by = 14;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(bx - 4, by - 4, bw + 8, 24);
+    ctx.fillStyle = '#2c3e50'; ctx.fillRect(bx, by, bw, 14);
+    ctx.fillStyle = b.phase === 1 ? '#8e44ad' : '#c0392b';
+    ctx.fillRect(bx, by, bw * Math.max(0, b.hp / b.maxHp), 14);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 13px Arial'; ctx.textAlign = 'center';
+    ctx.fillText('🐙 KRAKEN  •  Fase ' + b.phase + '  •  ' + Math.max(0, b.hp) + ' HP', W / 2, by + 34);
 }
 
 // === PUERTO / ASTILLERO ===
@@ -2094,6 +2372,7 @@ function update() {
         }
     } else if (gameState === STATE.BATTLE && battleEnemy) {
         const b = battleEnemy, dToP = dist(player.gX, player.gY, b.x, b.y);
+        if (b.type === 'kraken') updateKraken(b, dToP);
         if (!b.orbitDir) b.orbitDir = 1;
         if (dToP < 58) {
             vibrate(100); sfx('hit'); player.hp -= Math.max(0, 10 - 2 * (player.upgrades.resistance || 0)); b.hp -= 10 + 10 * (player.upgrades.blades || 0);
@@ -2105,7 +2384,7 @@ function update() {
             b.bounceX = Math.cos(a) * 3.8; b.bounceY = Math.sin(a) * 3.8;
             player.speed = -0.5;
             b.angle += b.orbitDir * 0.35;
-            if (player.hp <= 0) triggerSinking(false); else if (b.hp <= 0) triggerSinking(true);
+            if (player.hp <= 0) triggerSinking(false); else if (b.hp <= 0) { if (b.type === 'kraken') krakenCheckPhase(b); else triggerSinking(true); }
             if (resolving) return;
         }
         // Escapar: el Fantasma no deja escapar; el Cazador solo si sales de su radar; el resto a 900
@@ -2145,7 +2424,7 @@ function update() {
             if (Math.hypot(b.bounceX, b.bounceY) < 0.05) b.bounceX = b.bounceY = 0;
         }
 
-        if (b.reload-- <= 0 && dToP < 400) {
+        if (b.type !== 'kraken' && b.reload-- <= 0 && dToP < 400) {
             const dx = player.gX - b.x, dy = player.gY - b.y;
             const side = dx * Math.cos(b.angle) + dy * Math.sin(b.angle), fwd = dx * Math.sin(b.angle) - dy * Math.cos(b.angle);
             let shot = false;
@@ -2166,9 +2445,16 @@ function update() {
                 else if (!resolving) { resolving = true; gameState = STATE.SINKING; showMsg("¡HUNDIDO EN COMBATE!", "#c0392b"); setTimeout(playerDefeat, 2000); }
             }
         }
-        if (!p.hostile && !p.npc && battleEnemy && dist(p.x, p.y, battleEnemy.x, battleEnemy.y) < 25) {
-            battleEnemy.hp -= 10 + player.upgrades.cannons; p.life = 0;
-            spawnExplosion(p.x, p.y, '#7f8c8d'); sfx('hit'); if (battleEnemy.hp <= 0) triggerSinking(true);
+        if (!p.hostile && !p.npc && battleEnemy) {
+            const hitR = battleEnemy.type === 'kraken' ? KRAKEN_CFG.headR : 25;
+            if (dist(p.x, p.y, battleEnemy.x, battleEnemy.y) < hitR) {
+                if (battleEnemy.type === 'kraken' && battleEnemy.resurrect > 0) { p.life = 0; }
+                else {
+                    battleEnemy.hp -= 10 + player.upgrades.cannons; p.life = 0;
+                    spawnExplosion(p.x, p.y, '#7f8c8d'); sfx('hit');
+                    if (battleEnemy.hp <= 0) { if (battleEnemy.type === 'kraken') krakenCheckPhase(battleEnemy); else triggerSinking(true); }
+                }
+            }
         }
         if (!p.hostile && !p.npc && gameState === STATE.ROAMING) {
             for (const e of enemies) {
@@ -2245,10 +2531,13 @@ function draw() {
     rocks.forEach(r => { const p = getScr(r.x, r.y); if (vis(p, 120)) drawSprite('rock', p.x, p.y, r.size * 2, 0, 1, true, FB.rock); });
     enemies.forEach(e => {
         if (isNaN(e.x)) return;
-        const p = getScr(e.x, e.y), k = SPR[e.type] || 'shipSmall';
+        const p = getScr(e.x, e.y);
+        if (e.type === 'kraken') { drawKraken(e, getScr); return; }
+        const k = SPR[e.type] || 'shipSmall';
         drawSprite(k, p.x, p.y, e.size * 3, e.angle, 1, false, FB[k]);
         if (gameState === STATE.BATTLE) { ctx.fillStyle = "black"; ctx.fillRect(p.x - 20, p.y - 40, 40, 5); ctx.fillStyle = "red"; ctx.fillRect(p.x - 20, p.y - 40, 40 * Math.max(0, e.hp / e.maxHp), 5); }
     });
+    if (gameState === STATE.BATTLE && battleEnemy && battleEnemy.type === 'kraken') drawKrakenBar(battleEnemy, W);
     if (sinkingEnemy) { const s = sinkingEnemy, p = getScr(s.x, s.y), k = SPR[s.type] || 'shipMed'; drawSprite(k, p.x, p.y, s.size * 3 * s.scale, s.angle, s.alpha, false, FB[k]); }
     roamingSinkingShips.forEach(s => { const p = getScr(s.x, s.y), k = SPR[s.type] || 'shipMed'; if (vis(p, 200)) drawSprite(k, p.x, p.y, s.size * 3 * s.scale, s.angle, s.alpha, false, FB[k]); });
     wakeParticles.forEach(p => { const pos = getScr(p.x, p.y); ctx.fillStyle = `rgba(255,255,255,${p.life})`; ctx.fillRect(pos.x, pos.y, p.size, p.size); });
