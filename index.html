@@ -29,6 +29,10 @@ canvas{display:block;background:#3498db;image-rendering:pixelated}
 @keyframes floatTitle{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
 .menu-btn{background:#2c3e50;color:#f1c40f;border:2px solid #f1c40f;padding:15px 40px;font-size:20px;margin:10px;cursor:pointer;font-family:'Courier New',monospace;font-weight:bold;width:250px;box-shadow:0 4px 0 #000;text-transform:uppercase}
 .menu-btn:active{transform:translateY(4px);box-shadow:none}
+#dev-tools{width:min(86vw,330px);margin:8px 0 4px;text-align:center;color:#bdc3c7;font-size:13px}
+#dev-code{width:100%;box-sizing:border-box;padding:11px;background:#17232f;color:#fff;border:2px solid #7f8c8d;border-radius:5px;font: bold 16px 'Courier New',monospace;text-align:center;text-transform:uppercase}
+#dev-activate{width:100%;margin:8px 0 0;padding:10px;background:#6c3483;color:#fff;border:2px solid #bb8fce;font:bold 15px 'Courier New',monospace}
+#dev-status{min-height:18px;margin-top:6px;color:#f1c40f;font-weight:bold}
 .btn-play{background:#27ae60;border-color:#2ecc71;color:#fff;transform:scale(1.1);margin-bottom:20px}
 .about-text{color:#fff;text-align:center;font-size:18px;line-height:1.6;margin-bottom:20px;text-shadow:2px 2px 0 #000}
 .highlight{color:#f1c40f;font-weight:bold}
@@ -177,6 +181,12 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
     <button class="menu-btn" id="btn-ambient" onclick="toggleSetting('ambient')">AMBIENTE: ON</button>
     <button class="menu-btn" id="btn-sound" onclick="toggleSetting('sound')">SONIDO: ON</button>
     <button class="menu-btn" id="btn-vibrate" onclick="toggleSetting('vibrate')">VIBRACIÓN: ON</button>
+    <div id="dev-tools">
+        <div style="color:#bb8fce;font-weight:bold;margin-bottom:6px">MODO DESARROLLADOR</div>
+        <input id="dev-code" type="text" maxlength="24" placeholder="INTRODUCIR CÓDIGO" autocomplete="off" autocapitalize="characters">
+        <button id="dev-activate" onclick="activateDeveloperMode()">ACTIVAR</button>
+        <div id="dev-status"></div>
+    </div>
     <button class="menu-btn" id="btn-reset" style="border-color:#e74c3c;color:#e74c3c" onclick="resetSave()">🗑️ BORRAR PARTIDA</button>
     <button class="menu-btn" onclick="showMain()">VOLVER</button>
 </div>
@@ -697,7 +707,7 @@ const isNight = () => darkness() > 0.6;
 function saveGame(silent) {
     // Las misiones activas no se conservan al guardar y salir: si sales, se cancelan sin dar oro
     const savedTreasures = treasureSites.filter(t => t.active && !t.missionLoot);
-    const d = { gold: player.inventory.gold, rum: player.inventory.rum, spawnX: player.savedPos.x, spawnY: player.savedPos.y,
+    const d = { gold: developerMode && Number.isFinite(developerBaseGold) ? developerBaseGold : player.inventory.gold, rum: player.inventory.rum, spawnX: player.savedPos.x, spawnY: player.savedPos.y,
         port: player.spawnPort, upgrades: player.upgrades, maps: player.mapCount, treasures: savedTreasures, wrecks: wrecks, rumor: rumorMark, visited: visitedPorts, mission: null,
         bounty: bounty, ownedSkins: player.ownedSkins, equippedSkin: player.equippedSkin, krakenEvent: krakenEventActive, krakenWins: krakenWins, repairKits: player.repairKits };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) {}
@@ -991,6 +1001,7 @@ function updateStorm() {
 // JUGAR: muestra la pantalla de carga (barco navegando sobre las olas) y arranca cuando las imágenes están listas
 const LOAD_TIPS = ["⚓ Suelta el ancla para amarrar, excavar o inspeccionar", "🛌 Descansa en un puerto para guardar tu partida", "🗺️ Toca el minimapa para pausar y marcar un destino", "🌙 De noche el mar esconde cosas...", "🍾 Sin ron, la tripulación navega más lento", "💀 Los naufragios guardan botín... y trampas"];
 let loadingActive = false, firstLoad = true;
+let developerMode = false, developerBaseGold = null;
 function startGame() {
     if (loadingActive) return;
     loadingActive = true;
@@ -1016,7 +1027,9 @@ function startGame() {
     })();
 }
 function beginGame() {
-    loadGame(); ui.controls.style.display = 'flex'; gameState = STATE.ROAMING;
+    loadGame();
+    if (developerMode) { developerBaseGold = player.inventory.gold; player.inventory.gold = 99999; }
+    ui.controls.style.display = 'flex'; gameState = STATE.ROAMING;
     updateAudioSettings(); showMsg("¡DREADWATER TE ESPERA!", "#f1c40f"); showHints();
 }
 function showHints() {
@@ -1027,6 +1040,20 @@ function showHints() {
         .forEach((t, i) => setTimeout(() => showMsg(t, "#ecf0f1"), 3400 * (i + 1)));
 }
 function showSettings() { hideAllMenus(); ui.settingsMenu.classList.add('visible'); }
+function activateDeveloperMode() {
+    const input = $('dev-code'), status = $('dev-status');
+    if ((input.value || '').trim().toUpperCase() !== 'CHILITO') {
+        status.textContent = 'CÓDIGO INCORRECTO';
+        status.style.color = '#e74c3c';
+        return;
+    }
+    developerMode = true;
+    status.textContent = 'MODO DESARROLLADOR ACTIVADO';
+    status.style.color = '#2ecc71';
+    input.value = '';
+}
+$('dev-code').addEventListener('keydown', e => { if (e.key === 'Enter') activateDeveloperMode(); });
+
 function showAbout() { hideAllMenus(); ui.aboutMenu.classList.add('visible'); }
 function showHowTo() { hideAllMenus(); ui.howtoMenu.classList.add('visible'); }
 function showMain() { hideAllMenus(); ui.mainMenu.classList.add('visible'); playMusic('menu'); }
@@ -1172,23 +1199,6 @@ function drawMapSprite(c, key, x, y, size, angle = 0, rotateShip = false, alpha 
     c.drawImage(img, sx, 0, iw, img.naturalHeight, -dw / 2, -dh / 2, dw, dh);
     c.restore();
     return true;
-}
-function drawPlayerBlades() {
-    const level = player.upgrades.blades || 0;
-    if (level <= 0) return;
-    // Las navajas se fijan únicamente a la proa; el mismo giro que el sprite del barco.
-    ctx.save(); ctx.translate(CX(), CY()); ctx.rotate(player.angle + Math.PI);
-    const reach = 24 + level * 2, spread = 10 + level;
-    for (const side of [-1, 1]) {
-        ctx.beginPath();
-        ctx.moveTo(side * spread, 17);
-        ctx.lineTo(side * (spread + 4), 17 + reach);
-        ctx.lineTo(side * (spread - 1), 17 + reach - 3);
-        ctx.closePath();
-        ctx.fillStyle = '#cfd8dc'; ctx.strokeStyle = '#455a64'; ctx.lineWidth = 1.5;
-        ctx.fill(); ctx.stroke();
-    }
-    ctx.restore();
 }
 function playerBowHits(tx, ty) {
     const dx = tx - player.gX, dy = ty - player.gY;
@@ -2732,7 +2742,6 @@ function draw() {
     });
     if (gameState !== STATE.MENU) {
         drawSprite(getPlayerSpriteKey(), cx, cy, 65, player.angle, 1, false, FB.player);
-        drawPlayerBlades();
     }
 
     // Noche
