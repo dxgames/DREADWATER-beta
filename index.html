@@ -587,7 +587,7 @@ let krakenCD = 0, krakenDefeated = false, krakenWins = 0, krakenActive = false;
 let krakenEventActive = false, krakenOverlapRolled = false; // evento activado por rumor; dado ya tirado en esta coincidencia
 let circleTurn = 0, circleStartX = 0, circleStartY = 0, prevPAngle = 0, circleInit = false;
 let krakenGrabbed = false, krakenGrabTaps = 0, krakenGrabTimer = 0, krakenGrabNeed = 12;
-const KRAKEN_CFG = { p1Hp: 1000, p2Hp: 3000, headR: 48, tentDmg1: 10, tentDmg2: 16, grabBite: 60, ramMin: 150, ramMax: 250 };
+const KRAKEN_CFG = { p1Hp: 1000, p2Hp: 3000, headR: 48, tentDmg1: 10, tentDmg2: 16, grabBite: 60, ramMin: 105, ramMax: 175 };
 let ultratumba = false, ultratumbaTimer = 0; // evento noche de ultratumba
 // Misiones de taberna (beta 0.5.0): una activa a la vez, se guarda en el checkpoint
 let activeMission = null, offeredMissions = [];
@@ -600,7 +600,7 @@ let mapDrag = { active: false, startX: 0, startY: 0, lastX: 0, lastY: 0, dist: 0
 const player = {
     gX: 180, gY: 0, angle: Math.PI / 2, speed: 0, baseMaxSpeed: 1.9, accel: 0.03, bounceX: 0, bounceY: 0,
     hp: 100, maxHp: 100, isSailing: false, savedPos: { x: 180, y: 0 }, savedPosBattle: { x: 180, y: 0 },
-    inventory: { gold: 99999, rum: 10 }, reloadTimer: 0, mapCount: 0, rumConsumptionTimer: 0, spawnPort: "Desesperanza",
+    inventory: { gold: 50, rum: 10 }, reloadTimer: 0, mapCount: 0, rumConsumptionTimer: 0, spawnPort: "Desesperanza",
     upgrades: { sails: 0, hull: 0, cannons: 0, blades: 0, resistance: 0, frontCannon: false, rearCannon: false },
     ownedSkins: ['original'],
     equippedSkin: 'original',
@@ -694,7 +694,7 @@ function loadGame() {
     try { d = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) {}
     if (!d) return false;
     const n = (v, def) => Number.isFinite(v) ? v : def;
-    player.inventory.gold = 99999; player.inventory.rum = n(d.rum, 10);
+    player.inventory.gold = n(d.gold, 50); player.inventory.rum = n(d.rum, 10);
     player.savedPos.x = n(d.spawnX, 180); player.savedPos.y = n(d.spawnY, 0);
     player.gX = player.savedPos.x; player.gY = player.savedPos.y;
     player.spawnPort = d.port || "Desesperanza";
@@ -1533,7 +1533,7 @@ function krakenTentacleTip(b, t) {
 }
 function trackCircles() {
     if (gameState !== STATE.ROAMING) { circleInit = false; return; }
-    if (krakenCD > 0 || krakenActive) return;
+    if (krakenActive) return; // el enfriamiento ya no bloquea la invocacion intencional por circulos
     if (!krakenEventActive) return; // hay que aceptar el rumor del Kraken primero
     if (!circleInit) { circleInit = true; prevPAngle = player.angle; circleStartX = player.gX; circleStartY = player.gY; circleTurn = 0; return; }
     if (player.speed < 0.5) return; // hay que estar navegando
@@ -1573,6 +1573,8 @@ function startKrakenBattle() {
     };
     enemies = [battleEnemy];
     ui.fireControls.style.display = 'flex';
+    ui.btnShootF.style.visibility = player.upgrades.frontCannon ? 'visible' : 'hidden';
+    ui.btnShootB.style.visibility = player.upgrades.rearCannon ? 'visible' : 'hidden';
     showMsg("🐙 ¡EL KRAKEN HA DESPERTADO!", "#8e44ad");
     playMusic('ghost'); sfx('ghost');
 }
@@ -2446,7 +2448,7 @@ function update() {
                         vibrate(100); sfx('hit');
                         spawnExplosion((player.gX + e.x) * 0.5, (player.gY + e.y) * 0.5, '#e67e22');
                         player.hp -= Math.max(0, 10 - 2 * (player.upgrades.resistance || 0));
-                        e.hp -= 10 + 10 * (player.upgrades.blades || 0);
+                        e.hp -= 7 + 7 * (player.upgrades.blades || 0);
                         if (e.hp <= 0) { sinkShipRoaming(e, true); return; }
                         if (player.hp <= 0 && !resolving) {
                             resolving = true; gameState = STATE.SINKING;
@@ -2481,7 +2483,7 @@ function update() {
         if (b.type === 'kraken') updateKraken(b, dToP);
         if (!b.orbitDir) b.orbitDir = 1;
         if (dToP < 58) {
-            vibrate(100); sfx('hit'); player.hp -= Math.max(0, 10 - 2 * (player.upgrades.resistance || 0)); b.hp -= 10 + 10 * (player.upgrades.blades || 0);
+            vibrate(100); sfx('hit'); player.hp -= Math.max(0, 10 - 2 * (player.upgrades.resistance || 0)); b.hp -= 7 + 7 * (player.upgrades.blades || 0);
             const a = dToP > 0.001 ? Math.atan2(b.y - player.gY, b.x - player.gX) : 0;
             const overlap = 58 - dToP + 12;
             player.gX -= Math.cos(a) * (overlap * 0.5); player.gY -= Math.sin(a) * (overlap * 0.5);
