@@ -2653,7 +2653,6 @@ function drawHudIcon(key, x, y, size, fb) {
 function draw() {
     const cx = CX(), cy = CY(), W = canvas.width, H = canvas.height;
     ctx.clearRect(0, 0, W, H);
-    ctx.imageSmoothingEnabled = false;
     // Temblor de camara durante el rugido del Kraken (hundimiento y regeneracion)
     const _kr = (gameState === STATE.BATTLE && battleEnemy && battleEnemy.type === 'kraken' && battleEnemy.resurrect > 0) ? battleEnemy.resurrect : 0;
     const _mag = _kr > 0 ? 3 + 5 * (1 - _kr / 600) : 0;
@@ -2706,28 +2705,6 @@ function draw() {
     });
     if (gameState !== STATE.MENU) {
         drawSprite(getPlayerSpriteKey(), cx, cy, 65, player.angle, 1, false, FB.player);
-        const canImg = sprites.uiCannon;
-        if (canImg && canImg.complete && canImg.naturalWidth > 0 && (gameState === STATE.BATTLE || inOpenSeaFight() || (player.upgrades.cannons || 0) > 0 || player.upgrades.frontCannon || player.upgrades.rearCannon)) {
-            const fx = Math.sin(player.angle), fy = -Math.cos(player.angle);
-            const rx = Math.cos(player.angle), ry = Math.sin(player.angle);
-            const drawCannonAt = (lx, ly, aimAngle) => {
-                const px = cx + rx * lx + fx * ly;
-                const py = cy + ry * lx + fy * ly;
-                ctx.save();
-                ctx.translate(px, py);
-                ctx.rotate(aimAngle - Math.PI / 2);
-                ctx.drawImage(canImg, -9, -9, 18, 18);
-                ctx.restore();
-            };
-            const sideCount = Math.min(3, 1 + Math.floor((player.upgrades.cannons || 0) / 3));
-            for (let i = 0; i < sideCount; i++) {
-                const offsetY = (i - (sideCount - 1) / 2) * 8;
-                drawCannonAt(11, offsetY, player.angle + Math.PI / 2);
-                drawCannonAt(-11, offsetY, player.angle - Math.PI / 2);
-            }
-            if (player.upgrades.frontCannon) drawCannonAt(0, 15, player.angle);
-            if (player.upgrades.rearCannon) drawCannonAt(0, -15, player.angle + Math.PI);
-        }
     }
 
     // Noche
@@ -2826,7 +2803,7 @@ function draw() {
         // Minimapa redondo: todo queda recortado dentro del círculo
         ctx.beginPath(); ctx.arc(mid, mid, mid, 0, Math.PI * 2); ctx.clip();
         ctx.fillStyle = 'rgba(10,30,50,0.7)'; ctx.fillRect(0, 0, ms, ms);
-        if (sprites.minimap.complete && sprites.minimap.naturalWidth > 0) ctx.drawImage(sprites.minimap, 0, 0, ms, ms);
+        // (sin imagen de fondo: el radar queda azul oscuro limpio como antes)
         // Zonas de tormenta en el radar: gris más claro (lejos), gris claro (tormenta fuerte), gris oscuro (ojo)
         if (storm) {
             const dx = (storm.x - player.gX) * scale, dy = (storm.y - player.gY) * scale;
