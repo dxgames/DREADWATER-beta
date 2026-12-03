@@ -40,7 +40,12 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
 .fire-controls{display:none;flex-direction:column;align-items:center;gap:5px;pointer-events:auto}
 .btn{width:65px;height:65px;background:rgba(0,0,0,.4);border:2px solid rgba(255,255,255,.6);border-radius:50%;color:#fff;font-size:28px;display:flex;justify-content:center;align-items:center;touch-action:none;transition:transform .1s}
 .btn:active{background:rgba(255,255,255,.3);transform:scale(.95)}
-.btn-fire{width:60px;height:50px;border-radius:12px;background:rgba(192,57,43,.9);border-color:#e74c3c;font-size:20px}
+.btn-fire{width:64px;height:64px;background:rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.65);border-radius:50%;color:#fff;font-size:20px;overflow:hidden;padding:6px;box-sizing:border-box}
+.ui-ctrl-ico{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;pointer-events:none;display:block}
+.ui-ctrl-ico.rot-r{transform:rotate(180deg)}
+.ui-ctrl-ico.fire-l{transform:scaleX(-1)}
+.ui-ctrl-ico.fire-f{transform:rotate(-90deg)}
+.ui-ctrl-ico.fire-b{transform:rotate(90deg)}
 .btn-fire.reloading{opacity:.4;filter:grayscale(.7)}
 #btn-anchor{background:rgba(41,128,185,.6)}
 #btn-anchor.sailing{background:rgba(46,204,113,.6);border-color:#2ecc71}
@@ -224,17 +229,17 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
         <button id="btn-steal-cargo">🏴‍☠️ ROBAR CARGAMENTO</button>
         <div class="btn" id="btn-anchor">⚓</div>
         <div class="control-group">
-            <div class="btn" id="btn-left">⬅️</div>
-            <div class="btn" id="btn-right">➡️</div>
+            <div class="btn" id="btn-left"><img src="images/UI/boton-direccional.png" class="ui-ctrl-ico" alt="⬅️" onerror="this.replaceWith('⬅️')"></div>
+            <div class="btn" id="btn-right"><img src="images/UI/boton-direccional.png" class="ui-ctrl-ico rot-r" alt="➡️" onerror="this.replaceWith('➡️')"></div>
         </div>
     </div>
     <div class="fire-controls" id="fire-controls">
-        <div class="btn btn-fire" id="btn-shoot-f" style="visibility:hidden">⬆️💣</div>
+        <div class="btn btn-fire" id="btn-shoot-f" style="visibility:hidden"><img src="images/UI/disparar-proa.png" class="ui-ctrl-ico fire-f" alt="⬆️💣" onerror="this.replaceWith('⬆️💣')"></div>
         <div style="display:flex;gap:10px">
-            <div class="btn btn-fire" id="btn-shoot-l">⬅️💣</div>
-            <div class="btn btn-fire" id="btn-shoot-r">💣➡️</div>
+            <div class="btn btn-fire" id="btn-shoot-l"><img src="images/UI/disparar.png" class="ui-ctrl-ico fire-l" alt="⬅️💣" onerror="this.replaceWith('⬅️💣')"></div>
+            <div class="btn btn-fire" id="btn-shoot-r"><img src="images/UI/disparar.png" class="ui-ctrl-ico" alt="💣➡️" onerror="this.replaceWith('💣➡️')"></div>
         </div>
-        <div class="btn btn-fire" id="btn-shoot-b" style="visibility:hidden">⬇️💣</div>
+        <div class="btn btn-fire" id="btn-shoot-b" style="visibility:hidden"><img src="images/UI/disparar-proa.png" class="ui-ctrl-ico fire-b" alt="⬇️💣" onerror="this.replaceWith('⬇️💣')"></div>
     </div>
 </div>
 
@@ -459,6 +464,8 @@ const SHIP_SKINS = [
         uiArrow: "images/UI/flecha.png",
         uiRepairKit: "images/UI/kit-de-reparacion.png",
         uiFirstMate: "images/UI/primer-oficial.png",
+        uiCannonball: "images/UI/bala-de-canon.png",
+        uiCannon: "images/UI/canon.png",
         gull: "images/sprites/gaviota-volando-sheet.png",
         wreck: "images/sprites/barco-naufragio.png",
         krakenHead: "images/sprites/kraken-cabeza.png",
@@ -2684,10 +2691,44 @@ function draw() {
     explosions.forEach(e => { const p = getScr(e.x, e.y); ctx.fillStyle = e.color; ctx.fillRect(p.x, p.y, e.size, e.size); });
     projectiles.forEach(p => {
         const pos = getScr(p.x, p.y);
-        ctx.fillStyle = p.hostile ? '#e74c3c' : '#f1c40f'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.arc(pos.x, pos.y, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        const cbImg = sprites.uiCannonball;
+        if (cbImg && cbImg.complete && cbImg.naturalWidth > 0) {
+            ctx.save();
+            ctx.translate(pos.x, pos.y);
+            ctx.rotate(Math.atan2(p.vy, p.vx));
+            if (p.hostile) ctx.filter = 'hue-rotate(-40deg) saturate(1.8) brightness(0.95)';
+            ctx.drawImage(cbImg, -10, -10, 20, 20);
+            ctx.restore();
+        } else {
+            ctx.fillStyle = p.hostile ? '#e74c3c' : '#f1c40f'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.arc(pos.x, pos.y, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
     });
-    if (gameState !== STATE.MENU) drawSprite(getPlayerSpriteKey(), cx, cy, 65, player.angle, 1, false, FB.player);
+    if (gameState !== STATE.MENU) {
+        drawSprite(getPlayerSpriteKey(), cx, cy, 65, player.angle, 1, false, FB.player);
+        const canImg = sprites.uiCannon;
+        if (canImg && canImg.complete && canImg.naturalWidth > 0 && (gameState === STATE.BATTLE || inOpenSeaFight() || (player.upgrades.cannons || 0) > 0 || player.upgrades.frontCannon || player.upgrades.rearCannon)) {
+            const fx = Math.sin(player.angle), fy = -Math.cos(player.angle);
+            const rx = Math.cos(player.angle), ry = Math.sin(player.angle);
+            const drawCannonAt = (lx, ly, aimAngle) => {
+                const px = cx + rx * lx + fx * ly;
+                const py = cy + ry * lx + fy * ly;
+                ctx.save();
+                ctx.translate(px, py);
+                ctx.rotate(aimAngle - Math.PI / 2);
+                ctx.drawImage(canImg, -9, -9, 18, 18);
+                ctx.restore();
+            };
+            const sideCount = Math.min(3, 1 + Math.floor((player.upgrades.cannons || 0) / 3));
+            for (let i = 0; i < sideCount; i++) {
+                const offsetY = (i - (sideCount - 1) / 2) * 8;
+                drawCannonAt(11, offsetY, player.angle + Math.PI / 2);
+                drawCannonAt(-11, offsetY, player.angle - Math.PI / 2);
+            }
+            if (player.upgrades.frontCannon) drawCannonAt(0, 15, player.angle);
+            if (player.upgrades.rearCannon) drawCannonAt(0, -15, player.angle + Math.PI);
+        }
+    }
 
     // Noche
     const dk = darkness();
