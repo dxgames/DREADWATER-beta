@@ -605,7 +605,7 @@ let krakenCD = 0, krakenDefeated = false, krakenWins = 0, krakenActive = false;
 let krakenEventActive = false, krakenOverlapRolled = false; // evento activado por rumor; dado ya tirado en esta coincidencia
 let circleTurn = 0, circleStartX = 0, circleStartY = 0, prevPAngle = 0, circleInit = false;
 let krakenGrabbed = false, krakenGrabTaps = 0, krakenGrabTimer = 0, krakenGrabNeed = 12;
-const KRAKEN_CFG = { p1Hp: 1000, p2Hp: 3000, headR: 48, tentDmg1: 10, tentDmg2: 16, grabBite: 60, ramMin: 105, ramMax: 175 };
+const KRAKEN_CFG = { p1Hp: 1000, p2Hp: 3000, headR: 56, tentDmg1: 10, tentDmg2: 16, grabBite: 60, ramMin: 105, ramMax: 175 };
 let ultratumba = false, ultratumbaTimer = 0; // evento noche de ultratumba
 // Misiones de taberna (beta 0.5.0): una activa a la vez, se guarda en el checkpoint
 let activeMission = null, offeredMissions = [];
@@ -1158,68 +1158,94 @@ function drawTriangle(c, x, y, size, angle) {
     c.moveTo(0, -size); c.lineTo(size / 1.5, size); c.lineTo(-size / 1.5, size); c.closePath();
     c.fillStyle = "#bdc3c7"; c.fill(); c.lineWidth = 1; c.strokeStyle = "black"; c.stroke(); c.restore();
 }
+function drawMapSprite(c, key, x, y, size, angle = 0, rotateShip = false, alpha = 1) {
+    const img = sprites[key];
+    if (!img || !img.complete || !img.naturalWidth) return false;
+    c.save(); c.translate(x, y);
+    if (rotateShip) c.rotate(angle + Math.PI);
+    c.globalAlpha = alpha;
+    const frames = ANIM_FRAMES[key];
+    let iw = img.naturalWidth, sx = 0;
+    if (frames) { iw = img.naturalWidth / frames; sx = Math.floor(gameTime / ANIM_STEP[key]) % frames * iw; }
+    const ratio = img.naturalHeight / iw;
+    const dw = size, dh = size * ratio;
+    c.drawImage(img, sx, 0, iw, img.naturalHeight, -dw / 2, -dh / 2, dw, dh);
+    c.restore();
+    return true;
+}
+function drawPlayerBlades() {
+    const level = player.upgrades.blades || 0;
+    if (level <= 0) return;
+    // Las navajas se fijan únicamente a la proa; el mismo giro que el sprite del barco.
+    ctx.save(); ctx.translate(CX(), CY()); ctx.rotate(player.angle + Math.PI);
+    const reach = 24 + level * 2, spread = 10 + level;
+    for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(side * spread, 17);
+        ctx.lineTo(side * (spread + 4), 17 + reach);
+        ctx.lineTo(side * (spread - 1), 17 + reach - 3);
+        ctx.closePath();
+        ctx.fillStyle = '#cfd8dc'; ctx.strokeStyle = '#455a64'; ctx.lineWidth = 1.5;
+        ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+}
+function playerBowHits(tx, ty) {
+    const dx = tx - player.gX, dy = ty - player.gY;
+    const d = Math.hypot(dx, dy) || 1;
+    const forwardX = Math.sin(player.angle), forwardY = -Math.cos(player.angle);
+    return (dx / d) * forwardX + (dy / d) * forwardY > 0.25;
+}
 function drawFullMap() {
     mapCtx.fillStyle = "#1a252f"; mapCtx.fillRect(0, 0, mapCanvas.width, mapCanvas.height);
     mapCtx.save();
     const cx = mapCanvas.width / 2, cy = mapCanvas.height / 2, z = mapCam.zoom;
     mapCtx.translate(cx + mapCam.x, cy + mapCam.y); mapCtx.scale(z, z); mapCtx.translate(-cx, -cy);
-    const scale = cx / 70000;   // el mundo real llega a ~60000
+    const scale = cx / 70000;
     if (storm) {
-        // Gris más claro en todo el mapa (lluvia lejana)
         mapCtx.fillStyle = 'rgba(185, 195, 208, 0.16)';
         mapCtx.fillRect(-mapCanvas.width * 4, -mapCanvas.height * 4, mapCanvas.width * 9, mapCanvas.height * 9);
         const sx = cx + storm.x * scale, sy = cy + storm.y * scale;
-        // Gris claro: tormenta fuerte
         mapCtx.fillStyle = 'rgba(120, 132, 148, 0.34)';
         mapCtx.beginPath(); mapCtx.arc(sx, sy, storm.strongR * scale, 0, Math.PI * 2); mapCtx.fill();
-        // Gris oscuro: ojo de la tormenta
         mapCtx.fillStyle = 'rgba(35, 42, 52, 0.68)';
         mapCtx.beginPath(); mapCtx.arc(sx, sy, storm.eyeR * scale, 0, Math.PI * 2); mapCtx.fill();
         mapCtx.textAlign = "center"; mapCtx.font = `${12 / z}px Arial`; mapCtx.fillText("⛈️", sx, sy + 4 / z);
     }
+    // Todos los puntos del mundo usan sus sprites; el tamaño visual no cambia al hacer zoom.
     ports.forEach(p => {
-        const mx = cx + p.x * scale, my = cy + p.y * scale;
-        mapCtx.fillStyle = { home: "#f1c40f", big: "#e67e22", med: "#ecf0f1", small: "#bdc3c7" }[p.type] || "#ecf0f1";
-        mapCtx.beginPath(); mapCtx.arc(mx, my, 3 / z, 0, Math.PI * 2); mapCtx.fill();
-        mapCtx.fillStyle = "#bdc3c7"; mapCtx.font = `${10 / z}px monospace`; mapCtx.textAlign = "center"; mapCtx.fillText(p.name, mx, my - 6 / z);
+        const mx = cx + p.x * scale, my = cy + p.y * scale, key = PORT_SPR[p.type] || 'portMed';
+        drawMapSprite(mapCtx, key, mx, my, 22 / z, 0, false);
+        mapCtx.fillStyle = "#bdc3c7"; mapCtx.font = `${10 / z}px monospace`; mapCtx.textAlign = "center"; mapCtx.fillText(p.name, mx, my - 15 / z);
     });
+    islands.forEach(i => drawMapSprite(mapCtx, 'island', cx + i.x * scale, cy + i.y * scale, 23 / z));
     treasureSites.forEach(t => {
         const mx = cx + t.x * scale, my = cy + t.y * scale;
-        mapCtx.save();
-        mapCtx.textAlign = "center";
         if (t.active && t.missionLoot) {
-            const pulse = 0.65 + 0.35 * Math.sin(gameTime * 2.5);
-            const rGlow = 18 / z;
+            const pulse = 0.65 + 0.35 * Math.sin(gameTime * 2.5), rGlow = 18 / z;
             const grad = mapCtx.createRadialGradient(mx, my, 2 / z, mx, my, rGlow);
-            grad.addColorStop(0, `rgba(241, 196, 15, ${0.9 * pulse})`);
-            grad.addColorStop(1, 'rgba(241, 196, 15, 0)');
-            mapCtx.fillStyle = grad;
-            mapCtx.beginPath(); mapCtx.arc(mx, my, rGlow, 0, Math.PI * 2); mapCtx.fill();
-            mapCtx.strokeStyle = `rgba(255, 235, 120, ${0.95 * pulse})`;
-            mapCtx.lineWidth = 2 / z;
-            mapCtx.beginPath(); mapCtx.arc(mx, my, 12 / z, 0, Math.PI * 2); mapCtx.stroke();
-            mapCtx.shadowColor = '#f1c40f';
-            mapCtx.shadowBlur = 10;
+            grad.addColorStop(0, `rgba(241, 196, 15, ${0.9 * pulse})`); grad.addColorStop(1, 'rgba(241, 196, 15, 0)');
+            mapCtx.fillStyle = grad; mapCtx.beginPath(); mapCtx.arc(mx, my, rGlow, 0, Math.PI * 2); mapCtx.fill();
         }
-        mapCtx.font = `${(t.active && t.missionLoot ? 19 : 16) / z}px Arial`;
-        mapCtx.fillText("🏝️", mx, my + 5 / z);
-        if (t.active) {
-            mapCtx.fillStyle = t.missionLoot ? "#fff200" : "red";
-            mapCtx.font = `bold ${(t.active && t.missionLoot ? 16 : 14) / z}px Arial`;
-            mapCtx.fillText("X", mx, my + 5 / z);
-        }
-        mapCtx.restore();
+        drawMapSprite(mapCtx, 'island', mx, my, 25 / z);
+        if (t.active) { mapCtx.font = `bold ${14 / z}px Arial`; mapCtx.textAlign = "center"; mapCtx.lineWidth = 2 / z; mapCtx.strokeStyle = 'rgba(0,0,0,0.8)'; mapCtx.strokeText('X', mx, my + 5 / z); mapCtx.fillStyle = t.missionLoot ? '#fff200' : 'red'; mapCtx.fillText('X', mx, my + 5 / z); }
     });
-    wrecks.forEach(w => { if (w.state === 'sinking') return; const mx = cx + w.x * scale, my = cy + w.y * scale; mapCtx.textAlign = "center"; mapCtx.font = `${14 / z}px Arial`; mapCtx.fillText(w.state === 'uninspected' ? "💀" : "⚓", mx, my + 5 / z); });
+    rocks.forEach(r => drawMapSprite(mapCtx, 'rock', cx + r.x * scale, cy + r.y * scale, Math.max(15, r.size * 0.22) / z));
+    wrecks.forEach(w => { if (w.state !== 'sinking') drawMapSprite(mapCtx, 'wreck', cx + w.x * scale, cy + w.y * scale, 17 / z, w.angle || 0, true, w.alpha ?? 1); });
+    enemies.forEach(e => {
+        const mx = cx + e.x * scale, my = cy + e.y * scale;
+        if (e.type === 'kraken') drawMapSprite(mapCtx, 'krakenHead', mx, my, 34 / z);
+        else drawMapSprite(mapCtx, SPR[e.type] || 'shipSmall', mx, my, 19 / z, e.angle || 0, true, e.type === 'ghost' ? 0.8 : 1);
+        if (e.huntTarget) { mapCtx.strokeStyle = 'red'; mapCtx.lineWidth = 2 / z; mapCtx.beginPath(); mapCtx.arc(mx, my, 12 / z, 0, Math.PI * 2); mapCtx.stroke(); }
+    });
     if (rumorMark) { const mx = cx + rumorMark.x * scale, my = cy + rumorMark.y * scale; mapCtx.fillStyle = "red"; mapCtx.font = `bold ${16 / z}px Arial`; mapCtx.textAlign = "center"; mapCtx.fillText("X", mx, my + 5 / z); }
     if (destination) {
         const mx = cx + destination.x * scale, my = cy + destination.y * scale;
-        mapCtx.strokeStyle = "#f1c40f"; mapCtx.lineWidth = 2 / z;
-        mapCtx.beginPath(); mapCtx.arc(mx, my, 9 / z, 0, Math.PI * 2); mapCtx.stroke();
+        mapCtx.strokeStyle = "#f1c40f"; mapCtx.lineWidth = 2 / z; mapCtx.beginPath(); mapCtx.arc(mx, my, 9 / z, 0, Math.PI * 2); mapCtx.stroke();
         mapCtx.textAlign = "center"; mapCtx.font = `${16 / z}px Arial`; mapCtx.fillText("📍", mx, my + 5 / z);
     }
     if (activeMission && activeMission.kind === 'caza') { const t = huntTargetEnemy(); if (t) { const mx = cx + t.x * scale, my = cy + t.y * scale; mapCtx.textAlign = "center"; mapCtx.font = `${16 / z}px Arial`; mapCtx.fillText("🎯", mx, my + 5 / z); } }
-    drawTriangle(mapCtx, cx + player.gX * scale, cy + player.gY * scale, 8 / z, player.angle);
+    drawMapSprite(mapCtx, getPlayerSpriteKey(), cx + player.gX * scale, cy + player.gY * scale, 23 / z, player.angle, true);
     mapCtx.restore();
 }
 canvas.addEventListener('pointerdown', e => {
@@ -2471,7 +2497,7 @@ function update() {
                         vibrate(100); sfx('hit');
                         spawnExplosion((player.gX + e.x) * 0.5, (player.gY + e.y) * 0.5, '#e67e22');
                         player.hp -= Math.max(0, 10 - 2 * (player.upgrades.resistance || 0));
-                        e.hp -= 7 + 7 * (player.upgrades.blades || 0);
+                        e.hp -= 7 + (playerBowHits(e.x, e.y) ? 7 * (player.upgrades.blades || 0) : 0);
                         if (e.hp <= 0) { sinkShipRoaming(e, true); return; }
                         if (player.hp <= 0 && !resolving) {
                             resolving = true; gameState = STATE.SINKING;
@@ -2506,7 +2532,7 @@ function update() {
         if (b.type === 'kraken') updateKraken(b, dToP);
         if (!b.orbitDir) b.orbitDir = 1;
         if (dToP < 58) {
-            vibrate(100); sfx('hit'); player.hp -= Math.max(0, 10 - 2 * (player.upgrades.resistance || 0)); b.hp -= 7 + 7 * (player.upgrades.blades || 0);
+            vibrate(100); sfx('hit'); player.hp -= Math.max(0, 10 - 2 * (player.upgrades.resistance || 0)); b.hp -= 7 + (playerBowHits(b.x, b.y) ? 7 * (player.upgrades.blades || 0) : 0);
             const a = dToP > 0.001 ? Math.atan2(b.y - player.gY, b.x - player.gX) : 0;
             const overlap = 58 - dToP + 12;
             player.gX -= Math.cos(a) * (overlap * 0.5); player.gY -= Math.sin(a) * (overlap * 0.5);
@@ -2706,6 +2732,7 @@ function draw() {
     });
     if (gameState !== STATE.MENU) {
         drawSprite(getPlayerSpriteKey(), cx, cy, 65, player.angle, 1, false, FB.player);
+        drawPlayerBlades();
     }
 
     // Noche
@@ -2816,7 +2843,7 @@ function draw() {
             if (Math.hypot(dx, dy) < mid - 12) { ctx.fillStyle = 'white'; ctx.font = '10px Arial'; ctx.fillText('⛈️', mid + dx - 5, mid + dy + 4); }
         }
         const inMap = (dx, dy) => Math.hypot(dx, dy) < mid - 12;
-        ports.forEach(p => { const dx = (p.x - player.gX) * scale, dy = (p.y - player.gY) * scale; if (inMap(dx, dy)) { ctx.fillStyle = "black"; ctx.font = "italic bold 8px serif"; ctx.textAlign = "center"; ctx.fillText(p.name, mid + dx, mid + dy - 8); ctx.font = "12px Arial"; ctx.fillText("⚓", mid + dx, mid + dy + 5); } });
+        ports.forEach(p => { const dx = (p.x - player.gX) * scale, dy = (p.y - player.gY) * scale; if (inMap(dx, dy)) { const key = PORT_SPR[p.type] || 'portMed'; drawMapSprite(ctx, key, mid + dx, mid + dy, 15); ctx.fillStyle = "black"; ctx.font = "italic bold 8px serif"; ctx.textAlign = "center"; ctx.fillText(p.name, mid + dx, mid + dy - 10); } });
         treasureSites.forEach(t => {
             const dx = (t.x - player.gX) * scale, dy = (t.y - player.gY) * scale;
             if (!inMap(dx, dy)) return;
@@ -2835,9 +2862,7 @@ function draw() {
                 ctx.shadowColor = '#f1c40f';
                 ctx.shadowBlur = 8;
             }
-            const tmImg = sprites.uiMap, tmOk = t.active && tmImg && tmImg.complete && tmImg.naturalWidth > 0;
-            if (tmOk) { const tsz = t.missionLoot ? 17 : 15; ctx.drawImage(tmImg, mid + dx - tsz / 2, mid + dy - tsz / 2, tsz, tsz); }
-            else { ctx.font = t.active && t.missionLoot ? "12px Arial" : "10px Arial"; ctx.fillText("🏝️", mid + dx, mid + dy + 4); }
+            drawMapSprite(ctx, 'island', mid + dx, mid + dy, t.missionLoot ? 18 : 16);
             if (t.active) {
                 ctx.font = t.missionLoot ? "bold 11px Arial" : "bold 10px Arial";
                 ctx.lineWidth = 2; ctx.strokeStyle = "rgba(0,0,0,0.75)"; ctx.strokeText("X", mid + dx, mid + dy + 4);
@@ -2847,18 +2872,15 @@ function draw() {
         });
         wrecks.forEach(w => { if (w.state === 'sinking') return; const dx = (w.x - player.gX) * scale, dy = (w.y - player.gY) * scale; if (inMap(dx, dy)) { const wi = sprites.wreck; if (wi && wi.complete && wi.naturalWidth > 0) { ctx.save(); ctx.translate(mid + dx, mid + dy); ctx.rotate(w.angle || 0); ctx.globalAlpha = w.alpha ?? 1; ctx.drawImage(wi, -8, -8, 16, 16); ctx.restore(); } else { ctx.font = "10px Arial"; ctx.fillText(w.state === 'uninspected' ? "💀" : "⚓", mid + dx - 5, mid + dy + 4); } } });
         if (rumorMark) { const dx = (rumorMark.x - player.gX) * scale, dy = (rumorMark.y - player.gY) * scale; if (inMap(dx, dy)) { ctx.fillStyle = "red"; ctx.font = "bold 12px Arial"; ctx.fillText("X", mid + dx - 4, mid + dy + 4); } }
-        islands.forEach(i => { const dx = (i.x - player.gX) * scale, dy = (i.y - player.gY) * scale; if (inMap(dx, dy)) { ctx.font = "10px Arial"; ctx.fillText("🏝️", mid + dx - 4, mid + dy + 4); } });
+        islands.forEach(i => { const dx = (i.x - player.gX) * scale, dy = (i.y - player.gY) * scale; if (inMap(dx, dy)) drawMapSprite(ctx, 'island', mid + dx, mid + dy, 16); });
+        rocks.forEach(r => { const dx = (r.x - player.gX) * scale, dy = (r.y - player.gY) * scale; if (inMap(dx, dy)) drawMapSprite(ctx, 'rock', mid + dx, mid + dy, 13); });
         enemies.forEach(e => {
             const dx = (e.x - player.gX) * scale, dy = (e.y - player.gY) * scale; if (!inMap(dx, dy)) return;
-            const img = sprites[SPR[e.type] || 'shipSmall'], sz = 16;
-            ctx.save(); ctx.translate(mid + dx, mid + dy); ctx.rotate(e.angle + Math.PI);
-            if (e.type === 'ghost') ctx.globalAlpha = (Math.floor(gameTime * 10) % 2 === 0) ? 1 : 0.3;
-            if (img && img.complete && img.naturalWidth > 0) ctx.drawImage(img, -sz / 2, -sz / 2, sz, sz);
-            else { ctx.fillStyle = "#e74c3c"; ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill(); }
-            ctx.restore();
+            if (e.type === 'kraken') drawMapSprite(ctx, 'krakenHead', mid + dx, mid + dy, 21);
+            else drawMapSprite(ctx, SPR[e.type] || 'shipSmall', mid + dx, mid + dy, 16, e.angle || 0, true, e.type === 'ghost' && (Math.floor(gameTime * 10) % 2 !== 0) ? 0.3 : 1);
             if (e.huntTarget) { ctx.strokeStyle = 'red'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(mid + dx, mid + dy, 12, 0, Math.PI * 2); ctx.stroke(); ctx.font = '10px Arial'; ctx.fillText('🎯', mid + dx - 5, mid + dy - 14); }
         });
-        drawTriangle(ctx, mid, mid, 6, player.angle);
+        drawMapSprite(ctx, getPlayerSpriteKey(), mid, mid, 17, player.angle, true);
         ctx.restore();
         // Borde redondo del minimapa
         ctx.save(); ctx.translate(W - msv - m, m); ctx.scale(MM, MM);
