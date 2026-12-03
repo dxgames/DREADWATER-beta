@@ -46,7 +46,8 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
 #btn-anchor.sailing{background:rgba(46,204,113,.6);border-color:#2ecc71}
 #btn-steal-cargo{display:none;background:rgba(192,57,43,.92);color:#f1c40f;border:2px solid #f1c40f;border-radius:8px;padding:7px 11px;font-family:'Courier New',monospace;font-weight:bold;font-size:12px;box-shadow:0 3px 0 #000;text-transform:uppercase;cursor:pointer;touch-action:none;white-space:nowrap}
 #btn-steal-cargo:active{transform:translateY(2px);box-shadow:none}
-#repair-kit-btn{position:absolute;top:78px;left:10px;background:rgba(0,0,0,.55);color:#fff;padding:6px 10px;border:2px solid #2ecc71;border-radius:8px;font-weight:bold;font-size:16px;display:none;pointer-events:auto;z-index:50;cursor:pointer;white-space:nowrap}
+.ui-ico{width:18px;height:18px;object-fit:contain;image-rendering:pixelated;vertical-align:middle;flex-shrink:0}
+#repair-kit-btn{position:absolute;top:78px;left:10px;background:rgba(0,0,0,.55);color:#fff;padding:6px 10px;border:2px solid #2ecc71;border-radius:8px;font-weight:bold;font-size:16px;display:none;align-items:center;gap:6px;pointer-events:auto;z-index:50;cursor:pointer;white-space:nowrap}
 #repair-kit-btn.cooling{opacity:.45;border-color:#7f8c8d}
 #action-btn{position:absolute;top:30%;left:50%;transform:translateX(-50%);background:#f1c40f;color:#000;padding:12px 25px;border:3px solid #fff;border-radius:8px;font-weight:bold;font-size:20px;display:none;pointer-events:auto;z-index:50;box-shadow:0 4px 0 #b7950b;text-transform:uppercase;cursor:pointer;white-space:nowrap}
 /* PUERTO Y MODALES */
@@ -138,7 +139,7 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
 <canvas id="gameCanvas"></canvas>
 <div id="msg-area"></div>
 <button id="action-btn">ACCIÓN</button>
-<button id="repair-kit-btn">🧰 x0</button>
+<button id="repair-kit-btn"><img src="images/UI/kit-de-reparacion.png" class="ui-ico" alt="" onerror="this.replaceWith('🧰')"><span id="repair-kit-txt">x0</span></button>
 
 <div id="dialog-modal">
     <div id="dialog-text" style="margin-bottom:20px;font-style:italic"></div>
@@ -449,6 +450,15 @@ const SHIP_SKINS = [
         portMed: "images/sprites/puerto-mediano-sheet.png",
         portBig: "images/sprites/puerto-grande-sheet.png",
         minimap: "images/UI/Minimapa.png",
+        uiDay: "images/UI/dia.png",
+        uiNight: "images/UI/noche.png",
+        uiUltratumba: "images/UI/noche-de-ultratumba.png",
+        uiMap: "images/UI/mapa-del-tesoro.png",
+        uiGold: "images/UI/oro.png",
+        uiRum: "images/UI/ron.png",
+        uiArrow: "images/UI/flecha.png",
+        uiRepairKit: "images/UI/kit-de-reparacion.png",
+        uiFirstMate: "images/UI/primer-oficial.png",
         gull: "images/sprites/gaviota-volando-sheet.png",
         wreck: "images/sprites/barco-naufragio.png",
         krakenHead: "images/sprites/kraken-cabeza.png",
@@ -1498,7 +1508,7 @@ function endBattle(win, escaped, whoEscaped, gold = 0, rum = 0, maps = 0, winMsg
     else if (win) {
         title.innerText = winMsg || "¡VICTORIA!"; title.style.color = "#f1c40f";
         player.inventory.gold += gold; player.inventory.rum += rum;
-        loot.innerHTML = `Botín:<br>💰 ${gold} Oro<br>🍾 ${rum} Ron<br>🗺️ ${maps} Mapas`;
+        loot.innerHTML = `Botín:<br>${uiIcon('oro.png', '💰')} ${gold} Oro<br>${uiIcon('ron.png', '🍾')} ${rum} Ron<br>${uiIcon('mapa-del-tesoro.png', '🗺️')} ${maps} Mapas`;
     } else {
         title.innerText = "¡DERROTA!"; title.style.color = "#c0392b";
         loot.innerHTML = `Barco hundido.<br>Pierdes todas tus mejoras<br>y ${lostGold} de oro.<br>Regresas a tu último puerto.`;
@@ -1809,9 +1819,10 @@ function drawKrakenBar(b, W) {
 // === PUERTO / ASTILLERO ===
 const portRumPrice = () => currentPort ? (currentPort.type === 'small' ? 8 : currentPort.type === 'big' ? 12 : 10) : 10;
 const portRepairPrice = () => currentPort && currentPort.type === 'small' ? 2 : 1;
+const uiIcon = (file, fb) => `<img src="images/UI/${file}" class="ui-ico" alt="" onerror="this.replaceWith('${fb}')">`;
 function renderPortMenu(screen, msg, col) {
     const U = CFG.upg, lv = player.upgrades;
-    const stats = `<div class="port-stats">💰 ${player.inventory.gold} &nbsp;&nbsp; 🍾 ${player.inventory.rum}</div>`;
+    const stats = `<div class="port-stats">${uiIcon('oro.png', '💰')} ${player.inventory.gold} &nbsp;&nbsp; ${uiIcon('ron.png', '🍾')} ${player.inventory.rum}</div>`;
     const say = def => `<div class="npc-text"${col ? ` style="color:${col}"` : ''}>${msg || def}</div>`;
     const row = (k, icon, name) => lv[k] >= U[k].max
         ? `<div class="port-option" style="opacity:.6"><span>${icon} ${name} (${lv[k]}/${U[k].max})</span><span>MAX</span></div>`
@@ -1831,8 +1842,8 @@ function renderPortMenu(screen, msg, col) {
             <div class="port-option" onclick="restInPort()"><span>🛌 Descansar (guardar)</span></div>
             <div class="port-option active" onclick="exitPort()"><span>⛵ ZARPAR</span></div>`;
     } else if (screen === 'tavern') {
-        h += say('"¿Una copa?"') + `<div class="port-option" onclick="buyRum()"><span>🥃 Comprar Ron (+5)</span><span>${portRumPrice()}G</span></div>`
-            + (currentPort && currentPort.type === 'big' ? `<div class="port-option" onclick="buyMap()"><span>🗺️ Comprar mapa del tesoro</span><span>1000G</span></div>` : '')
+        h += say('"¿Una copa?"') + `<div class="port-option" onclick="buyRum()"><span>${uiIcon('ron.png', '🥃')} Comprar Ron (+5)</span><span>${portRumPrice()}G</span></div>`
+            + (currentPort && currentPort.type === 'big' ? `<div class="port-option" onclick="buyMap()"><span>${uiIcon('mapa-del-tesoro.png', '🗺️')} Comprar mapa del tesoro</span><span>1000G</span></div>` : '')
             + `<div class="port-option" onclick="renderPortMenu('missions')"><span>📜 Misiones</span></div>`
             + `<div class="port-option" onclick="openDiceGame()"><span>🎲 Jugar al dado mentiroso</span></div>`
             + `<div class="port-option active" onclick="renderPortMenu('main')"><span>🔙 Volver</span></div>`;
@@ -1850,7 +1861,7 @@ function renderPortMenu(screen, msg, col) {
         const costRep = Math.floor((player.maxHp - player.hp) * portRepairPrice());
         const visibleTotal = SHIP_SKINS.filter(s => !s.secret || player.ownedSkins.includes(s.id)).length;
         h += say('"¿Mejoras?"') + `<div class="port-option" onclick="repairShip()"><span>🔨 Reparar</span><span>${costRep}G</span></div>`
-            + `<div class="port-option" onclick="buyRepairKit()"><span>🧰 Kit de reparación (+35 HP)</span><span>200G (x${player.repairKits}/3)</span></div>`
+            + `<div class="port-option" onclick="buyRepairKit()"><span>${uiIcon('kit-de-reparacion.png', '🧰')} Kit de reparación (+35 HP)</span><span>200G (x${player.repairKits}/3)</span></div>`
             + row('sails', '🚩', 'Velas') + row('hull', '🛡️', 'Casco') + row('cannons', '💣', 'Cañón') + row('blades', '🔪', 'Navajas') + row('resistance', '⛓️', 'Resistencia');
         if (!lv.frontCannon) h += `<div class="port-option" onclick="buyWeapon('front')"><span>🔴 Cañón Frontal</span><span>1100G</span></div>`;
         if (!lv.rearCannon) h += `<div class="port-option" onclick="buyWeapon('rear')"><span>⚫ Cañón Trasero</span><span>1100G</span></div>`;
@@ -1871,7 +1882,7 @@ function renderPortMenu(screen, msg, col) {
             } else if (owned) {
                 h += `<div class="port-option" style="align-items:center" onclick="equipShipSkin('${s.id}')">${info}<span style="color:#2ecc71">⚓ EQUIPAR</span></div>`;
             } else if (inStock) {
-                h += `<div class="port-option" style="align-items:center" onclick="buyShipSkin('${s.id}')">${info}<span style="color:#f1c40f">💰 ${s.price.toLocaleString('es-MX')}G</span></div>`;
+                h += `<div class="port-option" style="align-items:center" onclick="buyShipSkin('${s.id}')">${info}<span style="color:#f1c40f">${uiIcon('oro.png', '💰')} ${s.price.toLocaleString('es-MX')}G</span></div>`;
             } else {
                 h += `<div class="port-option locked" style="align-items:center" onclick="lockedSkinHint('${s.id}')">${info}<span style="font-size:12px;text-align:right">${getSkinLockLabel(s)}</span></div>`;
             }
@@ -2151,8 +2162,12 @@ function update() {
     // Boton del kit: solo con kits y vida por debajo del maximo (navegando o en batalla)
     if (ui.repairKitBtn) {
         const showKit = player.repairKits > 0 && player.hp < player.maxHp && (gameState === STATE.ROAMING || gameState === STATE.BATTLE);
-        ui.repairKitBtn.style.display = showKit ? 'block' : 'none';
-        if (showKit) { ui.repairKitBtn.innerText = repairKitCD > 0 ? `🧰 x${player.repairKits} (${Math.ceil(repairKitCD / 60)}s)` : `🧰 x${player.repairKits}`; ui.repairKitBtn.classList.toggle('cooling', repairKitCD > 0); }
+        ui.repairKitBtn.style.display = showKit ? 'inline-flex' : 'none';
+        if (showKit) {
+            const kt = $('repair-kit-txt');
+            if (kt) kt.innerText = repairKitCD > 0 ? `x${player.repairKits} (${Math.ceil(repairKitCD / 60)}s)` : `x${player.repairKits}`;
+            ui.repairKitBtn.classList.toggle('cooling', repairKitCD > 0);
+        }
     }
     updateProceduralSpawns();
     updateStorm();
@@ -2622,9 +2637,16 @@ function drawSprite(key, x, y, size, angle, alpha = 1, isStatic = false, fb = '#
     ctx.restore();
 }
 const FB = { shipSmall: '#ecf0f1', shipMed: '#ecf0f1', shipBig: '#ecf0f1', ghost: '#2ecc71', hunter: '#2c3e50', player: '#f1c40f', rock: '#7f8c8d', island: '#27ae60', portHome: '#d4ac0d', portSmall: '#a67c52', portMed: '#8e6b3e', portBig: '#7d6608', gull: '#ecf0f1', wreck: '#8e6b3e' };
+function drawHudIcon(key, x, y, size, fb) {
+    const img = sprites[key];
+    if (img && img.complete && img.naturalWidth > 0) { ctx.drawImage(img, x, y, size, size); return true; }
+    ctx.fillText(fb, x, y + size - 3);
+    return false;
+}
 function draw() {
     const cx = CX(), cy = CY(), W = canvas.width, H = canvas.height;
     ctx.clearRect(0, 0, W, H);
+    ctx.imageSmoothingEnabled = false;
     // Temblor de camara durante el rugido del Kraken (hundimiento y regeneracion)
     const _kr = (gameState === STATE.BATTLE && battleEnemy && battleEnemy.type === 'kraken' && battleEnemy.resurrect > 0) ? battleEnemy.resurrect : 0;
     const _mag = _kr > 0 ? 3 + 5 * (1 - _kr / 600) : 0;
@@ -2737,10 +2759,26 @@ function draw() {
         ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(10, 10, 154, 12);
         ctx.fillStyle = '#e74c3c'; ctx.fillRect(12, 12, 150 * Math.max(0, player.hp / player.maxHp), 8);
         ctx.textAlign = 'left'; ctx.font = 'bold 16px sans-serif';
-        ctx.fillStyle = '#f1c40f'; ctx.fillText(`💰 ${player.inventory.gold}`, 10, 45);
-        ctx.fillStyle = player.inventory.rum <= 0 ? '#e74c3c' : '#e67e22'; ctx.fillText(`🍾 ${player.inventory.rum}`, 100, 45);
-        if (ultratumba) { ctx.fillStyle = 'rgba(46,204,113,0.6)'; ctx.beginPath(); ctx.arc(78, 64, 15, 0, Math.PI * 2); ctx.fill(); }
-        ctx.fillStyle = 'white'; ctx.fillText(`🗺️ ${player.mapCount}`, 10, 70); ctx.fillText(isNight() ? '🌙' : '☀️', 70, 70);
+        const goldStr = String(player.inventory.gold);
+        ctx.fillStyle = '#f1c40f';
+        drawHudIcon('uiGold', 10, 27, 20, '💰');
+        ctx.fillText(goldStr, 34, 43);
+        const rumX = Math.max(98, 34 + ctx.measureText(goldStr).width + 14);
+        ctx.fillStyle = player.inventory.rum <= 0 ? '#e74c3c' : '#e67e22';
+        drawHudIcon('uiRum', rumX, 27, 20, '🍾');
+        ctx.fillText(String(player.inventory.rum), rumX + 24, 43);
+        ctx.fillStyle = 'white';
+        drawHudIcon('uiMap', 10, 52, 20, '🗺️');
+        ctx.fillText(String(player.mapCount), 34, 68);
+        if (ultratumba) {
+            if (!drawHudIcon('uiUltratumba', 68, 50, 24, '🌙')) {
+                ctx.fillStyle = 'rgba(46,204,113,0.6)'; ctx.beginPath(); ctx.arc(78, 64, 15, 0, Math.PI * 2); ctx.fill();
+            }
+        } else if (isNight()) {
+            drawHudIcon('uiNight', 68, 50, 24, '🌙');
+        } else {
+            drawHudIcon('uiDay', 68, 50, 24, '☀️');
+        }
 
         const ms = 150, m = 10, mid = ms / 2, mapRange = 2600, scale = mid / mapRange * 0.93;   // radar con zoom: muestra 2600 m para que barcos e islas entren por el borde
         ctx.save(); ctx.translate(W - ms - m, m);
@@ -2827,9 +2865,18 @@ function draw() {
             if (ax > W - 175 && ay < 190) ax = W - 185; // no tapar el minimapa
             if (ay > H - 160) ay = H - 170; // no tapar los controles
             const aa = Math.atan2(dx, -dy);
-            ctx.save(); ctx.translate(ax, ay); ctx.rotate(aa);
-            ctx.fillStyle = "#f1c40f"; ctx.strokeStyle = "#000"; ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(13, 12); ctx.lineTo(-13, 12); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+            const arrowImg = sprites.uiArrow;
+            ctx.save(); ctx.translate(ax, ay);
+            if (arrowImg && arrowImg.complete && arrowImg.naturalWidth > 0) {
+                // flecha.png apunta por defecto arriba a la derecha (↗️ = +45°), se resta PI/4 para alinear con aa (0 = arriba)
+                ctx.rotate(aa - Math.PI / 4);
+                ctx.drawImage(arrowImg, -18, -18, 36, 36);
+            } else {
+                ctx.rotate(aa);
+                ctx.fillStyle = "#f1c40f"; ctx.strokeStyle = "#000"; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(13, 12); ctx.lineTo(-13, 12); ctx.closePath(); ctx.fill(); ctx.stroke();
+            }
+            ctx.restore();
             const ty = ay > H - 110 ? ay - 26 : ay + 28;
             ctx.strokeText(fmtDist(dD), ax, ty); ctx.fillText(fmtDist(dD), ax, ty);
         }
@@ -2946,19 +2993,19 @@ function confirmDiceSurrender() {
 function getPortBets() {
     if (currentPort && currentPort.name === 'Desesperanza') {
         return [
-            { type: 'gold', amount: 1, label: '💰 1 Oro' },
-            { type: 'gold', amount: 5, label: '💰 5 Oro' },
-            { type: 'gold', amount: 10, label: '💰 10 Oro' },
-            { type: 'rum', amount: 10, label: '🍾 10 Ron' }
+            { type: 'gold', amount: 1, label: `${uiIcon('oro.png', '💰')} 1 Oro` },
+            { type: 'gold', amount: 5, label: `${uiIcon('oro.png', '💰')} 5 Oro` },
+            { type: 'gold', amount: 10, label: `${uiIcon('oro.png', '💰')} 10 Oro` },
+            { type: 'rum', amount: 10, label: `${uiIcon('ron.png', '🍾')} 10 Ron` }
         ];
     }
     return [
-        { type: 'gold', amount: 100, label: '💰 100 Oro' },
-        { type: 'gold', amount: 200, label: '💰 200 Oro' },
-        { type: 'gold', amount: 500, label: '💰 500 Oro' },
-        { type: 'gold', amount: 1000, label: '💰 1.000 Oro' },
-        { type: 'gold', amount: 5000, label: '💰 5.000 Oro' },
-        { type: 'gold', amount: 10000, label: '💰 10.000 Oro' }
+        { type: 'gold', amount: 100, label: `${uiIcon('oro.png', '💰')} 100 Oro` },
+        { type: 'gold', amount: 200, label: `${uiIcon('oro.png', '💰')} 200 Oro` },
+        { type: 'gold', amount: 500, label: `${uiIcon('oro.png', '💰')} 500 Oro` },
+        { type: 'gold', amount: 1000, label: `${uiIcon('oro.png', '💰')} 1.000 Oro` },
+        { type: 'gold', amount: 5000, label: `${uiIcon('oro.png', '💰')} 5.000 Oro` },
+        { type: 'gold', amount: 10000, label: `${uiIcon('oro.png', '💰')} 10.000 Oro` }
     ];
 }
 function canAffordBet(b) {
@@ -3231,8 +3278,8 @@ function renderDiceScreen() {
     const board = $('dice-board');
     if (!hud || !board) return;
 
-    const potTxt = diceGame.bet ? ` &nbsp;|&nbsp; 🏆 Premio: ${diceGame.bet.amount * 2}${diceGame.bet.type === 'rum' ? ' 🍾' : 'G'}` : '';
-    hud.innerHTML = `<span>💰 ${player.inventory.gold}</span><span>🍾 ${player.inventory.rum}</span><span style="color:#f1c40f">${potTxt}</span>`;
+    const potTxt = diceGame.bet ? ` &nbsp;|&nbsp; 🏆 Premio: ${diceGame.bet.amount * 2} ${diceGame.bet.type === 'rum' ? uiIcon('ron.png', '🍾') : 'G'}` : '';
+    hud.innerHTML = `<span>${uiIcon('oro.png', '💰')} ${player.inventory.gold}</span><span>${uiIcon('ron.png', '🍾')} ${player.inventory.rum}</span><span style="color:#f1c40f">${potTxt}</span>`;
 
     if (diceGame.phase === 'bet') {
         const bets = getPortBets();
@@ -3255,7 +3302,7 @@ function renderDiceScreen() {
 
     if (diceGame.phase === 'gameover' && diceGame.winSummary) {
         const s = diceGame.winSummary;
-        const unit = s.type === 'rum' ? '🍾 de Ron' : '💰 de Oro';
+        const unit = s.type === 'rum' ? `${uiIcon('ron.png', '🍾')} de Ron` : `${uiIcon('oro.png', '💰')} de Oro`;
         let rumorBlock = '';
         if (s.won && s.rumor) {
             rumorBlock = `<div style="background:rgba(0,0,0,.6);border:2px solid #f1c40f;border-radius:8px;padding:10px;margin:10px auto;max-width:480px;font-size:13px;color:#f9e79f">
