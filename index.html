@@ -44,8 +44,8 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
 .ui-ctrl-ico{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;pointer-events:none;display:block}
 .ui-ctrl-ico.rot-r{transform:rotate(180deg)}
 .ui-ctrl-ico.fire-l{transform:scaleX(-1)}
-.ui-ctrl-ico.fire-f{transform:rotate(-90deg)}
-.ui-ctrl-ico.fire-b{transform:rotate(90deg)}
+.ui-ctrl-ico.fire-f{transform:none}
+.ui-ctrl-ico.fire-b{transform:rotate(180deg)}
 .btn-fire.reloading{opacity:.4;filter:grayscale(.7)}
 #btn-anchor{background:rgba(41,128,185,.6)}
 #btn-anchor.sailing{background:rgba(46,204,113,.6);border-color:#2ecc71}
@@ -301,6 +301,7 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
 // DREADWATER - DX GAMES
 // ============================================================
 const VERSION = 'beta 0.7.0';
+const MINIMAP_SCALE = 0.85;   // tamaño visual del minimapa (1 = 150 px). No cambia el alcance ni los valores
 document.getElementById('ver').textContent = VERSION;
 
 // === AJUSTES DE BALANCE (todo lo que se toca al balancear está aquí) ===
@@ -1224,7 +1225,7 @@ function drawFullMap() {
 canvas.addEventListener('pointerdown', e => {
     if (gameState !== STATE.ROAMING) return;
     const r = canvas.getBoundingClientRect();
-    if (e.clientX - r.left > canvas.width - 160 && e.clientY - r.top < 175) openMap();
+    if (e.clientX - r.left > canvas.width - (150 * MINIMAP_SCALE + 22) && e.clientY - r.top < 150 * MINIMAP_SCALE + 30) openMap();
 });
 
 // === UTILIDADES ===
@@ -2798,12 +2799,12 @@ function draw() {
             drawHudIcon('uiDay', 68, 50, 24, '☀️');
         }
 
-        const ms = 150, m = 10, mid = ms / 2, mapRange = 2600, scale = mid / mapRange * 0.93;   // radar con zoom: muestra 2600 m para que barcos e islas entren por el borde
-        ctx.save(); ctx.translate(W - ms - m, m);
+        const ms = 150, MM = MINIMAP_SCALE, msv = ms * MM, m = 10, mid = ms / 2, mapRange = 2600, scale = mid / mapRange * 0.93;   // radar con zoom: muestra 2600 m para que barcos e islas entren por el borde
+        ctx.save(); ctx.translate(W - msv - m, m); ctx.scale(MM, MM);
         // Minimapa redondo: todo queda recortado dentro del círculo
         ctx.beginPath(); ctx.arc(mid, mid, mid, 0, Math.PI * 2); ctx.clip();
         ctx.fillStyle = 'rgba(10,30,50,0.7)'; ctx.fillRect(0, 0, ms, ms);
-        // (sin imagen de fondo: el radar queda azul oscuro limpio como antes)
+        if (sprites.minimap && sprites.minimap.complete && sprites.minimap.naturalWidth > 0) ctx.drawImage(sprites.minimap, 0, 0, ms, ms);   // textura del minimapa
         // Zonas de tormenta en el radar: gris más claro (lejos), gris claro (tormenta fuerte), gris oscuro (ojo)
         if (storm) {
             const dx = (storm.x - player.gX) * scale, dy = (storm.y - player.gY) * scale;
@@ -2834,16 +2835,17 @@ function draw() {
                 ctx.shadowColor = '#f1c40f';
                 ctx.shadowBlur = 8;
             }
-            ctx.font = t.active && t.missionLoot ? "12px Arial" : "10px Arial";
-            ctx.fillText("🏝️", mid + dx, mid + dy + 4);
+            const tmImg = sprites.uiMap, tmOk = t.active && tmImg && tmImg.complete && tmImg.naturalWidth > 0;
+            if (tmOk) { const tsz = t.missionLoot ? 17 : 15; ctx.drawImage(tmImg, mid + dx - tsz / 2, mid + dy - tsz / 2, tsz, tsz); }
+            else { ctx.font = t.active && t.missionLoot ? "12px Arial" : "10px Arial"; ctx.fillText("🏝️", mid + dx, mid + dy + 4); }
             if (t.active) {
-                ctx.fillStyle = t.missionLoot ? "#fff200" : "red";
-                ctx.font = t.missionLoot ? "bold 10px Arial" : "bold 8px Arial";
-                ctx.fillText("X", mid + dx, mid + dy + 3);
+                ctx.font = t.missionLoot ? "bold 11px Arial" : "bold 10px Arial";
+                ctx.lineWidth = 2; ctx.strokeStyle = "rgba(0,0,0,0.75)"; ctx.strokeText("X", mid + dx, mid + dy + 4);
+                ctx.fillStyle = t.missionLoot ? "#fff200" : "red"; ctx.fillText("X", mid + dx, mid + dy + 4);
             }
             ctx.restore();
         });
-        wrecks.forEach(w => { if (w.state === 'sinking') return; const dx = (w.x - player.gX) * scale, dy = (w.y - player.gY) * scale; if (inMap(dx, dy)) { ctx.font = "10px Arial"; ctx.fillText(w.state === 'uninspected' ? "💀" : "⚓", mid + dx - 5, mid + dy + 4); } });
+        wrecks.forEach(w => { if (w.state === 'sinking') return; const dx = (w.x - player.gX) * scale, dy = (w.y - player.gY) * scale; if (inMap(dx, dy)) { const wi = sprites.wreck; if (wi && wi.complete && wi.naturalWidth > 0) { ctx.save(); ctx.translate(mid + dx, mid + dy); ctx.rotate(w.angle || 0); ctx.globalAlpha = w.alpha ?? 1; ctx.drawImage(wi, -8, -8, 16, 16); ctx.restore(); } else { ctx.font = "10px Arial"; ctx.fillText(w.state === 'uninspected' ? "💀" : "⚓", mid + dx - 5, mid + dy + 4); } } });
         if (rumorMark) { const dx = (rumorMark.x - player.gX) * scale, dy = (rumorMark.y - player.gY) * scale; if (inMap(dx, dy)) { ctx.fillStyle = "red"; ctx.font = "bold 12px Arial"; ctx.fillText("X", mid + dx - 4, mid + dy + 4); } }
         islands.forEach(i => { const dx = (i.x - player.gX) * scale, dy = (i.y - player.gY) * scale; if (inMap(dx, dy)) { ctx.font = "10px Arial"; ctx.fillText("🏝️", mid + dx - 4, mid + dy + 4); } });
         enemies.forEach(e => {
@@ -2859,11 +2861,11 @@ function draw() {
         drawTriangle(ctx, mid, mid, 6, player.angle);
         ctx.restore();
         // Borde redondo del minimapa
-        ctx.save(); ctx.translate(W - ms - m, m);
+        ctx.save(); ctx.translate(W - msv - m, m); ctx.scale(MM, MM);
         ctx.strokeStyle = '#f1c40f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(mid, mid, mid - 1, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
         ctx.font = "bold 10px sans-serif"; ctx.textAlign = "center"; ctx.strokeStyle = "black"; ctx.lineWidth = 3; ctx.fillStyle = "white";
-        ctx.strokeText("⏸ toca = pausa", W - ms - m + mid, m + ms + 12); ctx.fillText("⏸ toca = pausa", W - ms - m + mid, m + ms + 12);
+        ctx.strokeText("⏸ toca = pausa", W - msv - m + msv / 2, m + msv + 12); ctx.fillText("⏸ toca = pausa", W - msv - m + msv / 2, m + msv + 12);
     }
     // Destino: flecha en el borde de la pantalla + metros que faltan
     if (destination && gameState === STATE.ROAMING) {
@@ -2880,7 +2882,7 @@ function draw() {
             const dx = dp.x - cx, dy = dp.y - cy;
             const tx = Math.min((W / 2 - 80) / Math.max(1, Math.abs(dx)), (H / 2 - 80) / Math.max(1, Math.abs(dy)));
             let ax = cx + dx * tx, ay = cy + dy * tx;
-            if (ax > W - 175 && ay < 190) ax = W - 185; // no tapar el minimapa
+            if (ax > W - (150 * MINIMAP_SCALE + 25) && ay < 150 * MINIMAP_SCALE + 40) ax = W - (150 * MINIMAP_SCALE + 35); // no tapar el minimapa
             if (ay > H - 160) ay = H - 170; // no tapar los controles
             const aa = Math.atan2(dx, -dy);
             const arrowImg = sprites.uiArrow;
