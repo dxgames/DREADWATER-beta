@@ -24,9 +24,15 @@ canvas{display:block;background:#3498db;image-rendering:pixelated}
 .map-options{display:flex;flex-direction:column;align-items:center;gap:12px;padding:10px}
 .map-options h2{margin:0 0 5px;font-size:22px}
 .map-options .btn-ui{margin-top:0;width:230px}
-.game-title-img{width:85%;max-width:550px;height:auto;margin-bottom:20px;animation:floatTitle 3s ease-in-out infinite;filter:drop-shadow(0 5px 0 rgba(0,0,0,.5))}
-#title-txt{display:none;color:#f1c40f;font-size:44px;text-shadow:3px 3px 0 #000;margin:0 0 20px;animation:floatTitle 3s ease-in-out infinite}
+#main-menu{padding:12px 0;box-sizing:border-box}
+.game-title-img{width:85%;max-width:550px;max-height:28vh;object-fit:contain;height:auto;margin-bottom:12px;flex-shrink:0;animation:floatTitle 3s ease-in-out infinite;filter:drop-shadow(0 5px 0 rgba(0,0,0,.5))}
+#title-txt{display:none;color:#f1c40f;font-size:44px;text-shadow:3px 3px 0 #000;margin:0 0 12px;flex-shrink:0;animation:floatTitle 3s ease-in-out infinite}
 @keyframes floatTitle{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+.main-menu-options{display:flex;flex-direction:column;align-items:center;width:100%;max-width:340px;flex:0 1 auto;min-height:0;max-height:58vh;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:8px 0 14px;box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#f1c40f rgba(0,0,0,.35)}
+.main-menu-options::-webkit-scrollbar{width:6px}
+.main-menu-options::-webkit-scrollbar-track{background:rgba(0,0,0,.35);border-radius:4px}
+.main-menu-options::-webkit-scrollbar-thumb{background:#f1c40f;border-radius:4px}
+.main-menu-options .menu-btn{flex-shrink:0}
 .menu-btn{background:#2c3e50;color:#f1c40f;border:2px solid #f1c40f;padding:15px 40px;font-size:20px;margin:10px;cursor:pointer;font-family:'Courier New',monospace;font-weight:bold;width:250px;box-shadow:0 4px 0 #000;text-transform:uppercase}
 .menu-btn:active{transform:translateY(4px);box-shadow:none}
 #dev-tools{width:min(86vw,330px);margin:8px 0 4px;text-align:center;color:#bdc3c7;font-size:13px}
@@ -234,10 +240,12 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
 <div id="main-menu" class="ui-layer visible">
     <img src="images/UI/Titulo.png" class="game-title-img" alt="DREADWATER" onerror="this.style.display='none';document.getElementById('title-txt').style.display='block'">
     <h1 id="title-txt">DREADWATER</h1>
-    <button class="menu-btn btn-play" onclick="startGame()">JUGAR</button>
-    <button class="menu-btn" onclick="showSettings()">AJUSTES</button>
-    <button class="menu-btn" onclick="showHowTo()">CÓMO JUGAR</button>
-    <button class="menu-btn" onclick="showAbout()">ACERCA DE</button>
+    <div class="main-menu-options">
+        <button class="menu-btn btn-play" onclick="startGame()">JUGAR</button>
+        <button class="menu-btn" onclick="showSettings()">AJUSTES</button>
+        <button class="menu-btn" onclick="showHowTo()">CÓMO JUGAR</button>
+        <button class="menu-btn" onclick="showAbout()">ACERCA DE</button>
+    </div>
 </div>
 
 <div id="loading-screen" class="ui-layer">
@@ -1144,7 +1152,7 @@ function startGame() {
 }
 function beginGame() {
     loadGame();
-    if (developerMode) { developerBaseGold = player.inventory.gold; player.inventory.gold = 99999; }
+    if (developerMode) { developerBaseGold = player.inventory.gold; player.inventory.gold = 999999; player.ownedSkins = SHIP_SKINS.map(s => s.id); }
     ui.controls.style.display = 'flex'; gameState = STATE.ROAMING;
     updateAudioSettings(); showMsg("¡DREADWATER TE ESPERA!", "#f1c40f"); showHints();
 }
@@ -1164,6 +1172,7 @@ function activateDeveloperMode() {
         return;
     }
     developerMode = true;
+    player.ownedSkins = SHIP_SKINS.map(s => s.id);
     status.textContent = 'MODO DESARROLLADOR ACTIVADO';
     status.style.color = '#2ecc71';
     input.value = '';
@@ -1172,7 +1181,7 @@ $('dev-code').addEventListener('keydown', e => { if (e.key === 'Enter') activate
 
 function showAbout() { hideAllMenus(); ui.aboutMenu.classList.add('visible'); }
 function showHowTo() { hideAllMenus(); ui.howtoMenu.classList.add('visible'); }
-function showMain() { hideAllMenus(); ui.mainMenu.classList.add('visible'); playMusic('menu'); }
+function showMain() { hideAllMenus(); ui.mainMenu.classList.add('visible'); const opts = document.querySelector('.main-menu-options'); if (opts) opts.scrollTop = 0; playMusic('menu'); }
 function hideAllMenus() { [ui.mainMenu, ui.settingsMenu, ui.aboutMenu, ui.howtoMenu, ui.mapScreen].forEach(e => e.classList.remove('visible')); }
 function toggleSetting(k) {
     settings[k] = !settings[k]; initAudio();
