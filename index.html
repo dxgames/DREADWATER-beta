@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<meta property="og:title" content="🏴‍☠️DREADWATER🏴‍☠️- beta 0.7.0">
+<meta property="og:title" content="🏴‍☠️DREADWATER🏴‍☠️- beta 0.8.0">
 <meta property="og:description" content="Navega aguas traicioneras, caza tesoros ocultos y enfréntate al legendario Barco Fantasma. En DREADWATER, el océano es tu tumba o tu gloria. ¿Te atreves a zarpar?">
 <meta property="og:image" content="https://raw.githubusercontent.com/dxgames/DREADWATER/main/images/UI/previsualizacion.jpg">
 <meta property="og:image:width" content="1200">
@@ -12,7 +12,7 @@
 <meta name="twitter:image" content="https://raw.githubusercontent.com/dxgames/DREADWATER/main/images/UI/previsualizacion.jpg">
 <link rel="icon" href="images/UI/Icono.png" type="image/png">
 <link rel="apple-touch-icon" href="images/UI/Icono.png">
-<title>DREADWATER beta 0.7.0 - DX GAMES</title>
+<title>DREADWATER beta 0.8.0 - DX GAMES</title>
 <style>
 body{margin:0;overflow:hidden;background:#2c3e50;touch-action:none;font-family:'Courier New',monospace;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 canvas{display:block;background:#3498db;image-rendering:pixelated}
@@ -24,15 +24,17 @@ canvas{display:block;background:#3498db;image-rendering:pixelated}
 .map-options{display:flex;flex-direction:column;align-items:center;gap:12px;padding:10px}
 .map-options h2{margin:0 0 5px;font-size:22px}
 .map-options .btn-ui{margin-top:0;width:230px}
-#main-menu{padding:12px 0;box-sizing:border-box}
+#main-menu,#settings-menu{padding:12px 0;box-sizing:border-box}
+#settings-menu h2{flex-shrink:0}
 .game-title-img{width:85%;max-width:550px;max-height:28vh;object-fit:contain;height:auto;margin-bottom:12px;flex-shrink:0;animation:floatTitle 3s ease-in-out infinite;filter:drop-shadow(0 5px 0 rgba(0,0,0,.5))}
 #title-txt{display:none;color:#f1c40f;font-size:44px;text-shadow:3px 3px 0 #000;margin:0 0 12px;flex-shrink:0;animation:floatTitle 3s ease-in-out infinite}
 @keyframes floatTitle{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
-.main-menu-options{display:flex;flex-direction:column;align-items:center;width:100%;max-width:340px;flex:0 1 auto;min-height:0;max-height:58vh;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:8px 0 14px;box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#f1c40f rgba(0,0,0,.35)}
-.main-menu-options::-webkit-scrollbar{width:6px}
-.main-menu-options::-webkit-scrollbar-track{background:rgba(0,0,0,.35);border-radius:4px}
-.main-menu-options::-webkit-scrollbar-thumb{background:#f1c40f;border-radius:4px}
-.main-menu-options .menu-btn{flex-shrink:0}
+.main-menu-options,.settings-menu-options{display:flex;flex-direction:column;align-items:center;width:100%;max-width:340px;flex:0 1 auto;min-height:0;max-height:58vh;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:8px 0 14px;box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#f1c40f rgba(0,0,0,.35)}
+.settings-menu-options{max-height:74vh}
+.main-menu-options::-webkit-scrollbar,.settings-menu-options::-webkit-scrollbar{width:6px}
+.main-menu-options::-webkit-scrollbar-track,.settings-menu-options::-webkit-scrollbar-track{background:rgba(0,0,0,.35);border-radius:4px}
+.main-menu-options::-webkit-scrollbar-thumb,.settings-menu-options::-webkit-scrollbar-thumb{background:#f1c40f;border-radius:4px}
+.main-menu-options .menu-btn,.settings-menu-options .menu-btn,.settings-menu-options #dev-tools{flex-shrink:0}
 .menu-btn{background:#2c3e50;color:#f1c40f;border:2px solid #f1c40f;padding:15px 40px;font-size:20px;margin:10px;cursor:pointer;font-family:'Courier New',monospace;font-weight:bold;width:250px;box-shadow:0 4px 0 #000;text-transform:uppercase}
 .menu-btn:active{transform:translateY(4px);box-shadow:none}
 #dev-tools{width:min(86vw,330px);margin:8px 0 4px;text-align:center;color:#bdc3c7;font-size:13px}
@@ -260,18 +262,19 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
 
 <div id="settings-menu" class="ui-layer">
     <h2 style="font-size:30px">AJUSTES</h2>
-    <button class="menu-btn" id="btn-music" onclick="toggleSetting('music')">MÚSICA: ON</button>
-    <button class="menu-btn" id="btn-ambient" onclick="toggleSetting('ambient')">AMBIENTE: ON</button>
-    <button class="menu-btn" id="btn-sound" onclick="toggleSetting('sound')">SONIDO: ON</button>
-    <button class="menu-btn" id="btn-vibrate" onclick="toggleSetting('vibrate')">VIBRACIÓN: ON</button>
-    <div id="dev-tools">
-        <div style="color:#bb8fce;font-weight:bold;margin-bottom:6px">MODO DESARROLLADOR</div>
-        <input id="dev-code" type="text" maxlength="24" placeholder="INTRODUCIR CÓDIGO" autocomplete="off" autocapitalize="characters">
-        <button id="dev-activate" onclick="activateDeveloperMode()">ACTIVAR</button>
-        <div id="dev-status"></div>
+    <div class="settings-menu-options">
+        <button class="menu-btn" id="btn-music" onclick="toggleSetting('music')">MÚSICA: ON</button>
+        <button class="menu-btn" id="btn-ambient" onclick="toggleSetting('ambient')">AMBIENTE: ON</button>
+        <button class="menu-btn" id="btn-sound" onclick="toggleSetting('sound')">SONIDO: ON</button>
+        <div id="dev-tools">
+            <div style="color:#bb8fce;font-weight:bold;margin-bottom:6px">MODO DESARROLLADOR</div>
+            <input id="dev-code" type="text" maxlength="24" placeholder="INTRODUCIR CÓDIGO" autocomplete="off" autocapitalize="characters">
+            <button id="dev-activate" onclick="activateDeveloperMode()">ACTIVAR</button>
+            <div id="dev-status"></div>
+        </div>
+        <button class="menu-btn" id="btn-reset" style="border-color:#e74c3c;color:#e74c3c" onclick="resetSave()">🗑️ BORRAR PARTIDA</button>
+        <button class="menu-btn" onclick="showMain()">VOLVER</button>
     </div>
-    <button class="menu-btn" id="btn-reset" style="border-color:#e74c3c;color:#e74c3c" onclick="resetSave()">🗑️ BORRAR PARTIDA</button>
-    <button class="menu-btn" onclick="showMain()">VOLVER</button>
 </div>
 
 <div id="about-menu" class="ui-layer">
@@ -434,7 +437,7 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
 // ============================================================
 // DREADWATER - DX GAMES
 // ============================================================
-const VERSION = 'beta 0.7.0';
+const VERSION = 'beta 0.8.0';
 const MINIMAP_SCALE = 0.85;   // tamaño visual del minimapa (1 = 150 px). No cambia el alcance ni los valores
 document.getElementById('ver').textContent = VERSION;
 
@@ -556,7 +559,114 @@ const RUMORS = [
 // === ASSETS & AUDIO ===
 const sprites = {}, audio = {};
 let currentMusic = null;
-const SPR = { normal: 'shipSmall', med: 'shipMed', big: 'shipBig', ghost: 'ghost', hunter: 'hunter' };
+const SPR = { normal: 'shipSmall', med: 'shipMed', big: 'shipBig', ghost: 'ghost', hunter: 'hunter', balandra: 'shipBalandra', corbeta: 'shipCorbeta', canonero: 'shipCanonero', bergantin: 'shipBergantin', goleta: 'shipGoleta', carabela: 'shipCarabela', galeon: 'shipGaleon', fragata: 'shipFragata', acorazado: 'shipAcorazado', marina: 'shipMarina' };
+
+// === BARCOS 0.8.0 AVENTURA UPDATE ===
+// Tabla central de barcos enemigos. cat: 'small' | 'med' | 'big'. La IA, el botin, la musica y las escaramuzas usan la categoria.
+const SHIP_DEFS = {
+    normal:    { cat: 'small', hp: 50,  size: 20, speed: 0.8, gold: 50,  rum: [1,3],   mapP: 0.01, canFlee: true,  name: 'Barco Pequeño' },
+    balandra:  { cat: 'small', hp: 40,  size: 20, speed: 1.4, gold: 40,  rum: [1,3],   mapP: 0.01, canFlee: true,  name: 'Balandra' },
+    corbeta:   { cat: 'small', hp: 60,  size: 20, speed: 1.8, gold: 70,  rum: [1,4],   mapP: 0.02, canFlee: true,  name: 'Corbeta Corsaria' },
+    canonero:  { cat: 'small', hp: 70,  size: 22, speed: 0.6, gold: 60,  rum: [1,3],   mapP: 0.01, canFlee: false, name: 'Cañonero de Remo' },
+    med:       { cat: 'med',   hp: 100, size: 25, speed: 1.2, gold: 100, rum: [1,5],   mapP: 0.05, canFlee: true,  name: 'Barco Mediano' },
+    bergantin: { cat: 'med',   hp: 90,  size: 25, speed: 1.0, gold: 150, rum: [3,8],   mapP: 0.05, canFlee: true,  name: 'Bergantín Mercante' },
+    goleta:    { cat: 'med',   hp: 110, size: 25, speed: 1.5, gold: 110, rum: [1,5],   mapP: 0.05, canFlee: true,  name: 'Goleta Cazadora' },
+    carabela:  { cat: 'med',   hp: 120, size: 25, speed: 1.1, gold: 120, rum: [2,6],   mapP: 0.05, canFlee: true,  name: 'Carabela de Exploración' },
+    big:       { cat: 'big',   hp: 150, size: 30, speed: 1.0, gold: 150, rum: [5,10],  mapP: 0.10, canFlee: false, name: 'Barco Grande' },
+    galeon:    { cat: 'big',   hp: 200, size: 30, speed: 0.9, gold: 200, rum: [5,12],  mapP: 0.10, canFlee: false, name: 'Galeón' },
+    fragata:   { cat: 'big',   hp: 180, size: 30, speed: 1.4, gold: 180, rum: [5,10],  mapP: 0.10, canFlee: false, name: 'Fragata de Guerra' },
+    acorazado: { cat: 'big',   hp: 300, size: 32, speed: 0.7, gold: 300, rum: [8,15],  mapP: 0.15, canFlee: false, name: 'Barco Acorazado', rare: true },
+    marina:    { cat: 'big',   hp: 250, size: 30, speed: 1.3, gold: 250, rum: [5,12],  mapP: 0.10, canFlee: false, name: 'Barco de la Marina Real', royal: true },
+};
+function shipCat(t) { const d = SHIP_DEFS[t]; return d ? d.cat : 'big'; }
+function shipDef(t) { return SHIP_DEFS[t] || SHIP_DEFS.big; }
+// Tablas de aparicion por categoria (0.8.0). La Marina Real NO aparece sola: solo con orden de busqueda.
+const SPAWN_SMALL = [['normal', 0.40], ['balandra', 0.24], ['corbeta', 0.20], ['canonero', 0.16]];
+const SPAWN_MED = [['med', 0.40], ['bergantin', 0.23], ['goleta', 0.20], ['carabela', 0.17]];
+const SPAWN_BIG = [['big', 0.50], ['galeon', 0.25], ['fragata', 0.20], ['acorazado', 0.05]];
+function pickSpawnType(table) { let r = Math.random(); for (const [t, p] of table) { if ((r -= p) <= 0) return t; } return table[0][0]; }
+
+// === REPUTACION 0.8.0 AVENTURA UPDATE ===
+// Capitan: 0-100 (empieza 20). Sube con victorias/tesoros/saqueos, baja con derrotas.
+// Puertos: por puerto, 0-100 (por defecto 50). Sube con misiones, baja al fallar/saquear/atacar.
+let captainRep = 20;
+let portRep = {}; // { nombrePuerto: 0-100 }
+let searchOrder = null; // { timer, port } orden de busqueda de la Marina Real
+let floatChests = [], whirlpools = [], castaways = [];
+function getPortRep(name) { const v = portRep[name]; return Number.isFinite(v) ? v : 50; }
+function captainRank() {
+    if (captainRep >= 80) return 'Leyenda del Mar';
+    if (captainRep >= 60) return 'Capitán';
+    if (captainRep >= 40) return 'Corsario';
+    if (captainRep >= 20) return 'Marinero';
+    return 'Grumete';
+}
+function addCaptainRep(n, silent) {
+    captainRep = Math.max(0, Math.min(100, captainRep + n));
+    if (!silent && n !== 0) showMsg(n > 0 ? `⭐ Reputación de capitán +${n} (${captainRank()})` : `⭐ Reputación de capitán ${n} (${captainRank()})`, n > 0 ? '#f1c40f' : '#e74c3c');
+}
+function addPortRep(name, n, silent) {
+    if (!name) return;
+    const v = Math.max(0, Math.min(100, getPortRep(name) + n));
+    portRep[name] = v;
+    if (!silent && n !== 0) showMsg(n > 0 ? `⚓ Reputación en ${name} +${n}` : `⚓ Reputación en ${name} ${n}`, n > 0 ? '#2ecc71' : '#e74c3c');
+    if (v < 20 && !searchOrder) startSearchOrder(name);
+}
+function portPriceMult() {
+    if (!currentPort) return 1;
+    const r = getPortRep(currentPort.name);
+    if (r >= 80) return 0.85;
+    if (r >= 60) return 0.90;
+    if (r <= 20) return 1.20;
+    if (r <= 30) return 1.10;
+    return 1;
+}
+// --- Orden de busqueda: la Marina Real te caza ---
+function spawnRoyalShip() {
+    if (enemies.filter(e => e.type === 'marina' && e.bounty).length >= 2) return;
+    const d = shipDef('marina');
+    const a = Math.random() * Math.PI * 2;
+    enemies.push({ x: player.gX + Math.cos(a) * 2400, y: player.gY + Math.sin(a) * 2400, angle: Math.random() * Math.PI * 2, hp: d.hp, maxHp: d.hp, size: d.size, type: 'marina', reload: 60, canFlee: false, speed: d.speed, ai: 'approach', aiTimer: 3600, bounty: true, threeWay: false, foe: null, royal: true });
+    showMsg('⚓ ¡Un barco de la Marina Real te ha encontrado!', '#c0392b');
+}
+function startSearchOrder(portName) {
+    searchOrder = { timer: 3 * 60 * 60, port: portName };
+    showMsg(`🚨 ¡ORDEN DE BÚSQUEDA! La Marina Real te busca por tus actos en ${portName}.`, '#c0392b');
+    sfx('cannon');
+    spawnRoyalShip();
+}
+function updateSearchOrder() {
+    if (!searchOrder || gameState !== STATE.ROAMING) return;
+    if (getPortRep(searchOrder.port) >= 30) {
+        enemies = enemies.filter(e => !(e.type === 'marina' && e.bounty));
+        searchOrder = null;
+        showMsg('⚓ La Marina Real retira la orden de búsqueda.', '#2ecc71');
+        return;
+    }
+    if (--searchOrder.timer <= 0) {
+        enemies = enemies.filter(e => !(e.type === 'marina' && e.bounty));
+        searchOrder = null;
+        showMsg('⚓ La orden de búsqueda expiró... por ahora.', '#2ecc71');
+        return;
+    }
+    if (Math.random() < 0.002) spawnRoyalShip();
+}
+// --- Eventos aleatorios 0.8.0 ---
+function collectFloatChest(c) {
+    if (!c.active || !isPlayerStopped()) return;
+    c.active = false;
+    const g = Math.floor(Math.random() * 151) + 50, rum = Math.floor(Math.random() * 4) + 2;
+    player.inventory.gold += g; player.inventory.rum += rum;
+    addCaptainRep(2, true);
+    showMsg(`💰 ¡Cofre flotante! +${g} ORO / +${rum} RON`, '#f1c40f'); sfx('coin');
+}
+function rescueCastaway(c) {
+    if (!c.active || !isPlayerStopped()) return;
+    c.active = false;
+    player.inventory.gold += 20;
+    addCaptainRep(5);
+    showMsg('🛟 ¡Rescataste a un náufrago! +20 ORO y tu fama crece.', '#2ecc71'); sfx('coin');
+}
 
 const SHIP_SKINS = [
     { id: 'original',  name: 'Original',         rarity: 'Estándar',   color: '#bdc3c7', price: 0,     path: 'images/sprites/barco-jugador.png',        sprite: 'player' },
@@ -581,6 +691,16 @@ const SHIP_SKINS = [
         shipSmall: "images/sprites/barco-chico.png",
         shipMed: "images/sprites/barco-mediano.png",
         shipBig: "images/sprites/barco-grande.png",
+        shipBalandra: "images/sprites/barco-balandra.png",
+        shipCorbeta: "images/sprites/barco-corbeta.png",
+        shipCanonero: "images/sprites/barco-canonero.png",
+        shipBergantin: "images/sprites/barco-bergantin.png",
+        shipGoleta: "images/sprites/barco-goleta.png",
+        shipCarabela: "images/sprites/barco-carabela.png",
+        shipGaleon: "images/sprites/barco-galeon.png",
+        shipFragata: "images/sprites/barco-fragata.png",
+        shipAcorazado: "images/sprites/barco-pesado.png",
+        shipMarina: "images/sprites/barco-real.png",
         hunter: "images/sprites/perseguidor.png",
         ghost: "images/sprites/barco-fantasma.png",
         rock: "images/sprites/isla-de-rocas.png",
@@ -614,6 +734,8 @@ const SHIP_SKINS = [
     for (let i = 0; i < 8; i++) {
         imgs['skin_abismo_f' + i] = 'images/skins/barco-navio-abismo-' + i + '.png';
     }
+    // Azote del Kraken: hoja de sprites con la animacion fluida (14 cuadros, ping-pong)
+    imgs['skin_kraken_sheet'] = 'images/skins/barco-azote-kraken-sheet.png';
     const getOpaqueBBox = im => {
         try {
             const c = document.createElement('canvas');
@@ -745,7 +867,7 @@ let ultratumba = false, ultratumbaTimer = 0; // evento noche de ultratumba
 let activeMission = null, offeredMissions = [];
 // Tormentas (beta 0.6.0): abarca todo el mapa con 3 zonas (ojo gris oscuro, fuerte gris claro, lejos gris más claro)
 let storm = null, stormTimer = 9000 + Math.floor(Math.random() * 6000); // primera tormenta en 150-250 s
-const settings = { vibrate: true, music: true, ambient: true, sound: true };
+const settings = { music: true, ambient: true, sound: true };
 let mapCam = { x: 0, y: 0, zoom: 1 };
 let mapDrag = { active: false, startX: 0, startY: 0, lastX: 0, lastY: 0, dist: 0, tapX: 0, tapY: 0, tapT: 0, lastTapAt: 0, mouse: null };
 
@@ -774,8 +896,8 @@ const PORT_SPR = { home: 'portHome', small: 'portSmall', med: 'portMed', big: 'p
 // Animacion por cuadros: el canvas no anima los GIF por si solo, asi que los
 // sprites animados son tiras de 8 cuadros y el juego dibuja el cuadro que toca.
 // gameTime avanza 3.0 por segundo: 0.36 = ~120 ms por cuadro (puertos), 0.3 = ~100 ms (gaviota).
-const ANIM_FRAMES = { portHome: 8, portSmall: 8, portMed: 8, portBig: 8, gull: 8 };
-const ANIM_STEP = { portHome: 0.36, portSmall: 0.36, portMed: 0.36, portBig: 0.36, gull: 0.3 };
+const ANIM_FRAMES = { portHome: 8, portSmall: 8, portMed: 8, portBig: 8, gull: 8, skin_kraken_sheet: 14 };
+const ANIM_STEP = { portHome: 0.36, portSmall: 0.36, portMed: 0.36, portBig: 0.36, gull: 0.3, skin_kraken_sheet: 0.25 };
 
 let enemies = [], rocks = [], islands = [], projectiles = [], wakeParticles = [], explosions = [], wrecks = [], roamingSinkingShips = [];
 let skirmishCD = 12000; // frames hasta buscar la proxima batalla entre barcos
@@ -833,7 +955,7 @@ function saveGame(silent) {
     const savedTreasures = treasureSites.filter(t => t.active && !t.missionLoot);
     const d = { gold: developerMode && Number.isFinite(developerBaseGold) ? developerBaseGold : player.inventory.gold, rum: player.inventory.rum, spawnX: player.savedPos.x, spawnY: player.savedPos.y,
         port: player.spawnPort, upgrades: player.upgrades, maps: player.mapCount, treasures: savedTreasures, wrecks: wrecks, rumor: rumorMark, visited: visitedPorts, mission: null,
-        bounty: bounty, ownedSkins: player.ownedSkins, equippedSkin: player.equippedSkin, krakenEvent: krakenEventActive, krakenWins: krakenWins, repairKits: player.repairKits };
+        bounty: bounty, ownedSkins: player.ownedSkins, equippedSkin: player.equippedSkin, krakenEvent: krakenEventActive, krakenWins: krakenWins, repairKits: player.repairKits, captainRep: captainRep, portRep: portRep };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) {}
     if (!silent) showMsg("¡CHECKPOINT GUARDADO!", "#2ecc71");
 }
@@ -864,6 +986,8 @@ function loadGame() {
     player.equippedSkin = (d.equippedSkin && player.ownedSkins.includes(d.equippedSkin)) ? d.equippedSkin : 'original';
     krakenEventActive = !!d.krakenEvent; krakenWins = n(d.krakenWins, 0);
     player.repairKits = Math.max(0, Math.min(3, n(d.repairKits, 0)));
+    captainRep = Math.max(0, Math.min(100, n(d.captainRep, 20)));
+    portRep = (d.portRep && typeof d.portRep === 'object') ? d.portRep : {};
     if (d.bounty && d.bounty.timer > 0) {
         bounty = d.bounty;
         if (bounty.kind === 'hunter') {
@@ -970,6 +1094,7 @@ function completeMission(screen = 'main') {
     }
     const m = activeMission; activeMission = null; destination = null;
     player.inventory.gold += m.reward;
+    addPortRep(currentPort.name, 10);
     showMsg(`✅ ¡MISIÓN COMPLETA! +${m.reward} ORO`, "#2ecc71"); sfx('coin');
     renderPortMenu(screen, `✅ ¡Trabajo terminado! +${m.reward} ORO`, '#2ecc71');
 }
@@ -1029,6 +1154,7 @@ function stealMission() { // botón "robar cargamento" sobre controles: cancela 
 function abandonMission() {
     if (!activeMission) return;
     const m = activeMission;
+    addPortRep(currentPort ? currentPort.name : null, m.collected ? -20 : -15);
     if (m.kind === 'caza') enemies = enemies.filter(e => e.targetId !== m.targetId);
     if (m.kind === 'botin') treasureSites = treasureSites.filter(t => !t.missionLoot);
     activeMission = null; destination = null;
@@ -1163,7 +1289,7 @@ function showHints() {
     ["⚓ Toca el ancla para zarpar", "🛌 Descansa en un puerto para guardar", "⏸️ Toca el minimapa para pausar y ver el mapa"]
         .forEach((t, i) => setTimeout(() => showMsg(t, "#ecf0f1"), 3400 * (i + 1)));
 }
-function showSettings() { hideAllMenus(); ui.settingsMenu.classList.add('visible'); }
+function showSettings() { hideAllMenus(); ui.settingsMenu.classList.add('visible'); const opts = document.querySelector('.settings-menu-options'); if (opts) opts.scrollTop = 0; }
 function activateDeveloperMode() {
     const input = $('dev-code'), status = $('dev-status');
     if ((input.value || '').trim().toUpperCase() !== 'CHILITO') {
@@ -1185,10 +1311,9 @@ function showMain() { hideAllMenus(); ui.mainMenu.classList.add('visible'); cons
 function hideAllMenus() { [ui.mainMenu, ui.settingsMenu, ui.aboutMenu, ui.howtoMenu, ui.mapScreen].forEach(e => e.classList.remove('visible')); }
 function toggleSetting(k) {
     settings[k] = !settings[k]; initAudio();
-    const label = { music: 'MÚSICA', ambient: 'AMBIENTE', sound: 'SONIDO', vibrate: 'VIBRACIÓN' }[k];
+    const label = { music: 'MÚSICA', ambient: 'AMBIENTE', sound: 'SONIDO' }[k];
     $('btn-' + k).innerText = `${label}: ${settings[k] ? 'ON' : 'OFF'}`;
     if (k === 'music' || k === 'ambient') updateAudioSettings();
-    if (k === 'vibrate') vibrate(50);
     if (k === 'sound') sfx('coin');
 }
 // Borrar partida: dos toques para confirmar; borra el guardado y las pistas, y recarga
@@ -1202,7 +1327,7 @@ function resetSave() {
     try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(HINT_KEY); } catch (e) {}
     location.reload();
 }
-function vibrate(ms) { if (settings.vibrate && navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) {} } }
+function vibrate(ms) { if (navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) {} } }
 function closeDialog() { $('dialog-modal').style.display = 'none'; $('btn-dialog-accept').style.display = 'none'; pendingRumor = null; }
 
 // === PANTALLA COMPLETA Y HORIZONTAL ===
@@ -1465,20 +1590,20 @@ function updateProceduralSpawns() {
         enemies.push({ x: player.gX + Math.cos(a) * 2200, y: player.gY + Math.sin(a) * 2200, angle: ang(), hp: ultratumba ? 1150 : 1000, maxHp: ultratumba ? 1150 : 1000, size: 35, type: 'ghost', reload: 60, canFlee: false, noEscape: true, speed: 2.2, buffed: !!ultratumba });
         showMsg(ultratumba ? "👻 ¡EL FANTASMA DE ULTRATUMBA!" : "¡SENTIRÁS EL FRÍO!", "#2ecc71"); playMusic('ghost'); sfx('ghost');
     }
-    // Barcos normales (los grandes nunca huyen)
+    // Barcos normales 0.8.0: por categoria (chico 50% / mediano 30% / grande 20%) con variedad dentro de cada una (los grandes nunca huyen)
     if (enemies.length < 8) {
         const a = ang(), r = Math.random();
-        let type = 'normal', size = 20, hp = 50, canFlee = true, spd = 0.8;
-        if (r < 0.2) { type = 'big'; size = 30; hp = 150; canFlee = false; spd = 1.0; }
-        else if (r < 0.5) { type = 'med'; size = 25; hp = 100; canFlee = true; spd = 1.2; }
-        enemies.push({ x: player.gX + Math.cos(a) * 2400, y: player.gY + Math.sin(a) * 2400, angle: ang(), hp, maxHp: hp, size, type, reload: 60, canFlee, speed: spd, ai: 'sail', aiTimer: 200 + Math.random() * 300, wanderA: ang() });
+        const table = r < 0.2 ? SPAWN_BIG : r < 0.5 ? SPAWN_MED : SPAWN_SMALL;
+        const type = pickSpawnType(table), d = shipDef(type);
+        const merchant = type === 'bergantin' && Math.random() < 0.3;
+        enemies.push({ x: player.gX + Math.cos(a) * 2400, y: player.gY + Math.sin(a) * 2400, angle: ang(), hp: d.hp, maxHp: d.hp, size: d.size, type, reload: 60, canFlee: d.canFlee, speed: d.speed, ai: 'sail', aiTimer: 200 + Math.random() * 300, wanderA: ang(), merchant: merchant || undefined });
     }
     // Batallas entre barcos: poco frecuentes para mantener el mar abierto respirable
     if (--skirmishCD <= 0) {
         skirmishCD = 12000 + Math.random() * 12000;
         if (!enemies.some(e => e.ai === 'skirmish')) {
-            const fighters = enemies.filter(e => (e.type === 'normal' || e.type === 'med' || e.type === 'big') && e.ai !== 'skirmish' && e.ai !== 'approach' && !e.huntTarget && !e.bounty);
-            const w = e => e.type === 'big' ? 180 : e.type === 'med' ? 90 : 0;
+            const fighters = enemies.filter(e => (shipCat(e.type) === 'small' || shipCat(e.type) === 'med' || shipCat(e.type) === 'big') && e.type !== 'marina' && e.type !== 'acorazado' && e.ai !== 'skirmish' && e.ai !== 'approach' && !e.huntTarget && !e.bounty);
+            const w = e => shipCat(e.type) === 'big' ? 180 : shipCat(e.type) === 'med' ? 90 : 0;
             let best = null, bestD = 750;
             for (let i = 0; i < fighters.length; i++) for (let j = i + 1; j < fighters.length; j++) { const d = dist(fighters[i].x, fighters[i].y, fighters[j].x, fighters[j].y) - w(fighters[i]) - w(fighters[j]); if (d < bestD) { bestD = d; best = [fighters[i], fighters[j]]; } }
             if (best) startSkirmish(best[0], best[1]);
@@ -1487,6 +1612,19 @@ function updateProceduralSpawns() {
     tryCloseSkirmish();
     if (rocks.length < 12) { const a = ang(); rocks.push({ x: player.gX + Math.cos(a) * 2200, y: player.gY + Math.sin(a) * 2200, size: 50 }); }
     if (islands.length < 4) { const a = ang(); islands.push({ x: player.gX + Math.cos(a) * 3200, y: player.gY + Math.sin(a) * 3200, radius: 80 + Math.random() * 40 }); }
+    // Eventos aleatorios 0.8.0: cofre flotante, remolino y naufrago
+    if (floatChests.filter(c => c.active).length < 2 && Math.random() < 0.02) {
+        const a = ang(), d = 1200 + Math.random() * 1500;
+        floatChests.push({ x: player.gX + Math.cos(a) * d, y: player.gY + Math.sin(a) * d, active: true });
+    }
+    if (whirlpools.filter(w => w.active).length < 1 && Math.random() < 0.008) {
+        const a = ang(), d = 1500 + Math.random() * 1500;
+        whirlpools.push({ x: player.gX + Math.cos(a) * d, y: player.gY + Math.sin(a) * d, radius: 90, active: true, timer: 3600 });
+    }
+    if (castaways.filter(c => c.active).length < 1 && Math.random() < 0.012) {
+        const a = ang(), d = 1200 + Math.random() * 1500;
+        castaways.push({ x: player.gX + Math.cos(a) * d, y: player.gY + Math.sin(a) * d, active: true });
+    }
     if (treasureSites.filter(t => t.active && !t.missionLoot).length < player.mapCount) {
         const a = ang(), d = 4000 + Math.random() * 3000;
         treasureSites.push({ x: player.gX + Math.cos(a) * d, y: player.gY + Math.sin(a) * d, active: true, radius: 100 });
@@ -1496,6 +1634,18 @@ function updateProceduralSpawns() {
     if (hunter && !hunter.bounty && dist(player.gX, player.gY, hunter.x, hunter.y) > CFG.radar) { hunterCD = CFG.cooldown; showMsg("El Cazador te perdió de vista", "#3498db"); updateCombatMusic(); }
     enemies = enemies.filter(e => e.type === 'ghost' || e.huntTarget || e.bounty || dist(player.gX, player.gY, e.x, e.y) < (e.type === 'hunter' ? CFG.radar : 5000));
     rocks = rocks.filter(r => dist(player.gX, player.gY, r.x, r.y) < 4000);
+    floatChests = floatChests.filter(c => c.active && dist(player.gX, player.gY, c.x, c.y) < 5000);
+    castaways = castaways.filter(c => c.active && dist(player.gX, player.gY, c.x, c.y) < 5000);
+    whirlpools = whirlpools.filter(w => w.active && --w.timer > 0 && dist(player.gX, player.gY, w.x, w.y) < 5000);
+    // Remolino: si navegas dentro, te dana y te gira
+    whirlpools.forEach(w => {
+        if (!w.active) return;
+        const dd = dist(player.gX, player.gY, w.x, w.y);
+        if (dd < w.radius && gameState === STATE.ROAMING && player.hp > 0) {
+            player.angle += 0.06;
+            if (Math.random() < 0.02) { player.hp = Math.max(1, player.hp - 1); }
+        }
+    });
     islands = islands.filter(i => dist(player.gX, player.gY, i.x, i.y) < 7000);
     if (wrecks.filter(w => !w.rumor).length < 3 && Math.random() < 0.001) {
         const anchors = islands.concat(treasureSites);
@@ -1532,7 +1682,7 @@ function startSkirmish(a, b) {
 // Si dos barcos pasan muy juntos, rara vez inician pelea (baja hostilidad en mar abierto)
 function tryCloseSkirmish() {
     if (skirmishCD > 4000 || enemies.some(e => e.ai === 'skirmish')) return;
-    const fighters = enemies.filter(e => (e.type === 'normal' || e.type === 'med' || e.type === 'big') && e.ai !== 'skirmish' && e.ai !== 'approach' && !e.huntTarget && !e.bounty);
+    const fighters = enemies.filter(e => (shipCat(e.type) === 'small' || shipCat(e.type) === 'med' || shipCat(e.type) === 'big') && e.type !== 'marina' && e.type !== 'acorazado' && e.ai !== 'skirmish' && e.ai !== 'approach' && !e.huntTarget && !e.bounty);
     for (let i = 0; i < fighters.length; i++) for (let j = i + 1; j < fighters.length; j++) {
         if (dist(fighters[i].x, fighters[i].y, fighters[j].x, fighters[j].y) < 220 && Math.random() < 0.015) { startSkirmish(fighters[i], fighters[j]); skirmishCD = 12000 + Math.random() * 12000; return; }
     }
@@ -1575,7 +1725,7 @@ function combatFireAtPlayer(e) {
         const side = dx * Math.cos(e.angle) + dy * Math.sin(e.angle), fwd = dx * Math.sin(e.angle) - dy * Math.cos(e.angle);
         let shot = false;
         const sh = (off, sp) => { const a = e.angle + off; projectiles.push({ x: e.x, y: e.y, vx: Math.sin(a) * sp, vy: -Math.cos(a) * sp, life: 60, hostile: true, damage: 10 }); shot = true; };
-        if (e.type === 'big') { if (fwd > 50) sh(0, 7); else if (fwd < -50) sh(Math.PI, 7); }
+        if (shipCat(e.type) === 'big') { if (fwd > 50) sh(0, 7); else if (fwd < -50) sh(Math.PI, 7); }
         if (side > 50) sh(1.57, 6.5); else if (side < -50) sh(-1.57, 6.5);
         if (shot) { e.reload = 60 + Math.random() * 40; if (dToP < 1500) sfx('cannon'); }
     }
@@ -1587,11 +1737,19 @@ function sinkShipRoaming(e, byPlayer) {
     roamingSinkingShips.push({ x: e.x, y: e.y, angle: e.angle, size: e.size, type: e.type, alpha: 1, scale: 1, becomesWreck });
     onShipSunk(e);
     if (byPlayer) {
-        const g = e.type === 'big' ? 150 : e.type === 'med' ? 100 : 50;
-        const rum = e.type === 'big' ? Math.floor(Math.random() * 6) + 5 : e.type === 'med' ? Math.floor(Math.random() * 5) + 1 : Math.floor(Math.random() * 3) + 1;
+        addCaptainRep(5, true);
+        const sd = shipDef(e.type);
+        const g = sd.gold;
+        const rum = Math.floor(Math.random() * (sd.rum[1] - sd.rum[0] + 1)) + sd.rum[0];
         player.inventory.gold += g; player.inventory.rum += rum;
         let extra = '';
-        const mp = e.type === 'big' ? 0.1 : e.type === 'med' ? 0.05 : 0.01;
+        const mp = sd.mapP;
+        if (e.merchant) {
+            player.inventory.gold += 100; extra += ' ¡MERCANTE! +100G';
+            let bp = null, bd = 1e9;
+            ports.forEach(p => { const dd = dist(e.x, e.y, p.x, p.y); if (dd < bd) { bd = dd; bp = p; } });
+            if (bp) addPortRep(bp.name, -5);
+        }
         if (Math.random() < mp) { player.mapCount++; extra = ' ¡MAPA!'; }
         showMsg(`💰 +${g} ORO / +${rum} RON${extra}`, "#f1c40f");
     } else if (dist(e.x, e.y, player.gX, player.gY) < 2000) {
@@ -1614,8 +1772,9 @@ function startBattle(e) {
     ui.btnShootF.style.visibility = player.upgrades.frontCannon ? 'visible' : 'hidden';
     ui.btnShootB.style.visibility = player.upgrades.rearCannon ? 'visible' : 'hidden';
     let track = 'battleSmall';
-    if (e.type === 'med') track = 'battleMed';
-    else if (e.type === 'big') track = 'battleBig';
+    const _bc = shipCat(e.type);
+    if (_bc === 'med') track = 'battleMed';
+    else if (_bc === 'big') track = 'battleBig';
     if (e.type === 'hunter') track = 'hunter';
     if (e.type === 'ghost') track = 'ghost';
     playMusic(track);
@@ -1656,6 +1815,7 @@ function triggerSinking(win) {
 
 // Derrota o naufragio: pierdes TODAS las mejoras y la mitad del oro, y vuelves a tu último puerto
 function playerDefeat() {
+    addCaptainRep(-10);
     resolving = true;
     const g = player.inventory.gold;
     player.inventory.gold = Math.floor(g / 2); lostGold = g - player.inventory.gold;
@@ -1985,8 +2145,8 @@ function drawKrakenBar(b, W) {
 }
 
 // === PUERTO / ASTILLERO ===
-const portRumPrice = () => currentPort ? (currentPort.type === 'small' ? 8 : currentPort.type === 'big' ? 12 : 10) : 10;
-const portRepairPrice = () => currentPort && currentPort.type === 'small' ? 2 : 1;
+const portRumPrice = () => Math.max(1, Math.round((currentPort ? (currentPort.type === 'small' ? 8 : currentPort.type === 'big' ? 12 : 10) : 10) * portPriceMult()));
+const portRepairPrice = () => Math.max(1, Math.round((currentPort && currentPort.type === 'small' ? 2 : 1) * portPriceMult()));
 const uiIcon = (file, fb) => `<img src="images/UI/${file}" class="ui-ico" alt="" onerror="this.replaceWith('${fb}')">`;
 function renderPortMenu(screen, msg, col) {
     const U = CFG.upg, lv = player.upgrades;
@@ -2073,19 +2233,22 @@ function useRepairKit() {
 }
 function buyRepairKit() {
     if (player.repairKits >= 3) return renderPortMenu('shipyard', 'Ya llevas el máximo (3 kits)', '#f39c12');
-    if (player.inventory.gold < 200) return renderPortMenu('shipyard', 'Oro insuficiente', '#e74c3c');
-    player.inventory.gold -= 200; player.repairKits++; sfx('coin');
+    const _pk = Math.max(1, Math.round(200 * portPriceMult()));
+    if (player.inventory.gold < _pk) return renderPortMenu('shipyard', 'Oro insuficiente', '#e74c3c');
+    player.inventory.gold -= _pk; player.repairKits++; sfx('coin');
     renderPortMenu('shipyard', '¡Kit de reparación comprado! (🧰 x' + player.repairKits + ')', '#2ecc71');
 }
 function buyUpgrade(k) {
     const u = CFG.upg[k];
     if (player.upgrades[k] >= u.max) return renderPortMenu('shipyard', 'Ya está al máximo', '#f39c12');
-    if (player.inventory.gold < u.cost) return renderPortMenu('shipyard', 'Oro insuficiente', '#e74c3c');
-    player.inventory.gold -= u.cost; player.upgrades[k]++; sfx('coin'); renderPortMenu('shipyard', '¡Mejora instalada!', '#2ecc71');
+    const _uc = Math.max(1, Math.round(u.cost * portPriceMult()));
+    if (player.inventory.gold < _uc) return renderPortMenu('shipyard', 'Oro insuficiente', '#e74c3c');
+    player.inventory.gold -= _uc; player.upgrades[k]++; sfx('coin'); renderPortMenu('shipyard', '¡Mejora instalada!', '#2ecc71');
 }
 function buyWeapon(pos) {
-    if (player.inventory.gold < 1100) return renderPortMenu('shipyard', 'Oro insuficiente', '#e74c3c');
-    player.inventory.gold -= 1100; if (pos === 'front') player.upgrades.frontCannon = true; else player.upgrades.rearCannon = true;
+    const _wc = Math.max(1, Math.round(1100 * portPriceMult()));
+    if (player.inventory.gold < _wc) return renderPortMenu('shipyard', 'Oro insuficiente', '#e74c3c');
+    player.inventory.gold -= _wc; if (pos === 'front') player.upgrades.frontCannon = true; else player.upgrades.rearCannon = true;
     sfx('coin'); renderPortMenu('shipyard', '¡Cañón instalado!', '#2ecc71');
 }
 function buyRum() {
@@ -2094,8 +2257,9 @@ function buyRum() {
     player.inventory.gold -= p; player.inventory.rum += 5; sfx('coin'); renderPortMenu('tavern', '¡Ron!', '#2ecc71');
 }
 function buyMap() {
-    if (player.inventory.gold < 1000) return renderPortMenu('tavern', 'Oro insuficiente', '#e74c3c');
-    player.inventory.gold -= 1000; player.mapCount++; sfx('coin'); renderPortMenu('tavern', '¡Mapa comprado! Busca la X en tu minimapa', '#2ecc71');
+    const _mc = Math.max(1, Math.round(1000 * portPriceMult()));
+    if (player.inventory.gold < _mc) return renderPortMenu('tavern', 'Oro insuficiente', '#e74c3c');
+    player.inventory.gold -= _mc; player.mapCount++; sfx('coin'); renderPortMenu('tavern', '¡Mapa comprado! Busca la X en tu minimapa', '#2ecc71');
 }
 function repairShip() {
     if (player.hp >= player.maxHp) return renderPortMenu('shipyard', 'Tu barco está intacto', '#f39c12');
@@ -2179,6 +2343,7 @@ function getPlayerSpriteKey() {
     const s = SHIP_SKINS.find(x => x.id === player.equippedSkin);
     if (!s) return 'player';
     // Barco animado cuadro por cuadro (como las gaviotas)
+    if (s.id === 'kraken') return 'skin_kraken_sheet';   // Azote: hoja de sprites, tentaculos con vida
     if (s.id === 'abismo') return 'skin_abismo_f' + (Math.floor(gameTime / 0.6) % 8);   // neblina de arriba para abajo
     return s.sprite;
 }
@@ -2247,6 +2412,7 @@ function inspectWreck(w) {
     } else if (roll < 0.6) {
         const g = Math.floor(Math.random() * 401) + 100, rum = Math.floor(Math.random() * 11) + 5;
         player.inventory.gold += g; player.inventory.rum += rum;
+        addCaptainRep(2, true);
         if (Math.random() < 0.15) { player.mapCount++; showMsg("¡MAPA ENCONTRADO!", "#9b59b6"); }
         if (player.repairKits < 3 && Math.random() < 0.15) { player.repairKits++; showMsg("🧰 ¡KIT DE REPARACIÓN ENCONTRADO!", "#2ecc71"); }
         showMsg(`+${g} ORO / +${rum} RON`, "#f1c40f"); sfx('coin');
@@ -2267,7 +2433,7 @@ function enterPort(port) {
     // Primera visita: bonus de descubrimiento
     let first = false;
     if (!visitedPorts.includes(port.name)) { visitedPorts.push(port.name); player.inventory.gold += 100; first = true; }
-    renderPortMenu('main', first ? `🎉 ¡Descubriste ${port.name}! +100 ORO` : undefined, '#f1c40f');
+    renderPortMenu('main', first ? `🎉 ¡Descubriste ${port.name}! +100 ORO` : `⭐ ${captainRank()} (Rep. capitán ${captainRep}) · ⚓ Rep. en ${port.name}: ${getPortRep(port.name)}${searchOrder ? ' · 🚨 ORDEN DE BÚSQUEDA ACTIVA' : ''}`, '#f1c40f');
 }
 function exitPort() { ui.portScreen.classList.remove('visible'); ui.controls.style.display = 'flex'; gameState = STATE.ROAMING; }
 
@@ -2284,6 +2450,7 @@ function dig(t) {
     }
     const g = Math.floor(Math.random() * 4501) + 500;
     player.inventory.gold += g; player.inventory.rum += 20; t.active = false; player.mapCount--;
+    addCaptainRep(3, true);
     if (Math.random() < 0.1) { player.mapCount++; showMsg("¡OTRO MAPA ENCONTRADO!", "#9b59b6"); }
     showMsg(`+${g} ORO / +20 RON`, "#f1c40f"); sfx('coin');
 }
@@ -2303,11 +2470,11 @@ function canDetectPlayer(e) {
 function pickShipAI(e) {
     const hpF = player.hp / player.maxHp, roll = Math.random();
     if (e.bounty) return 'approach'; // los que te cazan por robar siempre te persiguen
-    if (e.type === 'normal') { // pequeños: los que más huyen; atacan si vida del jugador es muy baja (<=25%)
+    if (shipCat(e.type) === 'small') { // pequeños: los que más huyen; atacan si vida del jugador es muy baja (<=25%)
         if (hpF <= 0.25) return 'approach';
         return roll < 0.75 ? 'flee' : 'avoid';
     }
-    if (e.type === 'med') { // medianos: pelean si vida del jugador <=50%; si está por encima, evitan o siguen su camino
+    if (shipCat(e.type) === 'med') { // medianos: pelean si vida del jugador <=50%; si está por encima, evitan o siguen su camino
         if (hpF <= 0.5) return 'approach';
         return roll < 0.5 ? 'avoid' : 'sail';
     }
@@ -2340,7 +2507,7 @@ function update() {
             ui.repairKitBtn.classList.toggle('cooling', repairKitCD > 0);
         }
     }
-    updateProceduralSpawns();
+    updateProceduralSpawns(); updateSearchOrder();
     updateStorm();
     updateBounty();
     if (activeMission && (activeMission.kind === 'cargamento' || activeMission.kind === 'botin') && typeof activeMission.deadline === 'number' && gameState !== STATE.MENU && gameState !== STATE.BATTLE) {
@@ -2477,6 +2644,12 @@ function update() {
         wrecks.forEach(w => {
             if (w.state === 'uninspected' && dist(player.gX, player.gY, w.x, w.y) < 150 && stopped) { ui.actionBtn.style.display = 'block'; ui.actionBtn.innerText = "🔍 INSPECCIONAR"; currentAction = () => inspectWreck(w); inRange = true; }
         });
+        floatChests.forEach(c => {
+            if (c.active && dist(player.gX, player.gY, c.x, c.y) < 150 && stopped) { ui.actionBtn.style.display = 'block'; ui.actionBtn.innerText = "💰 RECOGER COFRE"; currentAction = () => collectFloatChest(c); inRange = true; }
+        });
+        castaways.forEach(c => {
+            if (c.active && dist(player.gX, player.gY, c.x, c.y) < 150 && stopped) { ui.actionBtn.style.display = 'block'; ui.actionBtn.innerText = "🛟 RESCATAR"; currentAction = () => rescueCastaway(c); inRange = true; }
+        });
         if (!inRange) ui.actionBtn.style.display = 'none';
         islands.forEach(i => pushOut(i.x, i.y, i.radius - 20, i.radius - 15, -0.5));
         if (destination && !destination.hunt && dist(player.gX, player.gY, destination.x, destination.y) < 260) { destination = null; updateDestBtn(); showMsg("📍 ¡Destino alcanzado!", "#2ecc71"); sfx('coin'); }
@@ -2555,7 +2728,7 @@ function update() {
                     // Misma mecánica de batalla según tipo de barco; solo pequeños y medianos pueden huir si quedan muy dañados
                     let eSpd = e.speed * Math.max(0.4, e.hp / e.maxHp);
                     let targetAngle = toP;
-                    if (e.type === 'normal') {
+                    if (shipCat(e.type) === 'small') {
                         if (e.hp < e.maxHp * 0.45 && (player.hp / player.maxHp) > 0.25) { e.ai = 'flee'; e.chase = true; targetAngle = awayP; eSpd *= 1.5; }
                         else {
                             if (!e.bai) { e.bai = 'fight'; e.baiTimer = 240 + Math.random() * 120; }
@@ -2563,7 +2736,7 @@ function update() {
                             if (e.bai === 'flee') { targetAngle = awayP; eSpd *= 1.25; }
                             else targetAngle = toP + 1.2 + Math.sin(gameTime * 0.3) * 0.5;
                         }
-                    } else if (e.type === 'med') {
+                    } else if (shipCat(e.type) === 'med') {
                         if (e.hp < e.maxHp * 0.3) { e.ai = 'flee'; e.chase = true; targetAngle = awayP; eSpd *= 1.4; }
                         else if (dToP < 200) targetAngle = toP + e.orbitDir * 1.55;
                     } else {
@@ -2820,7 +2993,7 @@ function drawSprite(key, x, y, size, angle, alpha = 1, isStatic = false, fb = '#
     }
     ctx.restore();
 }
-const FB = { shipSmall: '#ecf0f1', shipMed: '#ecf0f1', shipBig: '#ecf0f1', ghost: '#2ecc71', hunter: '#2c3e50', player: '#f1c40f', rock: '#7f8c8d', island: '#27ae60', portHome: '#d4ac0d', portSmall: '#a67c52', portMed: '#8e6b3e', portBig: '#7d6608', gull: '#ecf0f1', wreck: '#8e6b3e' };
+const FB = { shipSmall: '#ecf0f1', shipMed: '#ecf0f1', shipBig: '#ecf0f1', shipBalandra: '#ecf0f1', shipCorbeta: '#ecf0f1', shipCanonero: '#ecf0f1', shipBergantin: '#ecf0f1', shipGoleta: '#ecf0f1', shipCarabela: '#ecf0f1', shipGaleon: '#ecf0f1', shipFragata: '#ecf0f1', shipAcorazado: '#ecf0f1', shipMarina: '#ecf0f1', ghost: '#2ecc71', hunter: '#2c3e50', player: '#f1c40f', rock: '#7f8c8d', island: '#27ae60', portHome: '#d4ac0d', portSmall: '#a67c52', portMed: '#8e6b3e', portBig: '#7d6608', gull: '#ecf0f1', wreck: '#8e6b3e' };
 function drawHudIcon(key, x, y, size, fb) {
     const img = sprites[key];
     if (img && img.complete && img.naturalWidth > 0) { ctx.drawImage(img, x, y, size, size); return true; }
@@ -2847,6 +3020,9 @@ function draw() {
     treasureSites.forEach(t => { const p = getScr(t.x, t.y); if (vis(p, 200)) drawSprite('island', p.x, p.y, t.radius * 2.6, 0, 1, true, FB.island); });
     wrecks.forEach(w => { const p = getScr(w.x, w.y); if (vis(p, 200)) { const sc = w.scale ?? 1, al = w.alpha ?? 1; drawSprite('wreck', p.x, p.y, 90 * sc, w.angle, al, true, FB.wreck); if (w.state === 'uninspected') { ctx.font = "16px Arial"; ctx.textAlign = "center"; ctx.fillText("💀", p.x, p.y - 48); } } });
     rocks.forEach(r => { const p = getScr(r.x, r.y); if (vis(p, 120)) drawSprite('rock', p.x, p.y, r.size * 2, 0, 1, true, FB.rock); });
+    floatChests.forEach(c => { if (!c.active) return; const p = getScr(c.x, c.y); if (vis(p, 120)) { ctx.font = "28px Arial"; ctx.textAlign = "center"; ctx.fillText("💰", p.x, p.y + 10); } });
+    castaways.forEach(c => { if (!c.active) return; const p = getScr(c.x, c.y); if (vis(p, 120)) { ctx.font = "28px Arial"; ctx.textAlign = "center"; ctx.fillText("🛟", p.x, p.y + 10); } });
+    whirlpools.forEach(w => { if (!w.active) return; const p = getScr(w.x, w.y); if (vis(p, 200)) { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(gameTime * 2); ctx.strokeStyle = 'rgba(52,152,219,0.8)'; ctx.lineWidth = 4; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(0, 0, 20 + i * 18, 0, Math.PI * 1.5); ctx.stroke(); } ctx.restore(); } });
     enemies.forEach(e => {
         if (isNaN(e.x)) return;
         const p = getScr(e.x, e.y);
