@@ -569,19 +569,19 @@ const SPR = { normal: 'shipSmall', med: 'shipMed', big: 'shipBig', ghost: 'ghost
 // === BARCOS 0.8.0 AVENTURA UPDATE ===
 // Tabla central de barcos enemigos. cat: 'small' | 'med' | 'big'. La IA, el botin, la musica y las escaramuzas usan la categoria.
 const SHIP_DEFS = {
-    normal:    { cat: 'small', hp: 50,  size: 20, speed: 0.8, gold: 50,  rum: [1,3],   mapP: 0.01, canFlee: true,  name: 'Barco Pequeño' },
-    balandra:  { cat: 'small', hp: 40,  size: 20, speed: 1.4, gold: 40,  rum: [1,3],   mapP: 0.01, canFlee: true,  name: 'Balandra', flip: true },
-    corbeta:   { cat: 'small', hp: 60,  size: 20, speed: 1.8, gold: 70,  rum: [1,4],   mapP: 0.02, canFlee: true,  name: 'Corbeta Corsaria', flip: true },
-    canonero:  { cat: 'small', hp: 70,  size: 22, speed: 0.6, gold: 60,  rum: [1,3],   mapP: 0.01, canFlee: false, name: 'Cañonero de Remo', flip: true },
-    med:       { cat: 'med',   hp: 100, size: 25, speed: 1.2, gold: 100, rum: [1,5],   mapP: 0.05, canFlee: true,  name: 'Barco Mediano' },
-    bergantin: { cat: 'med',   hp: 90,  size: 25, speed: 1.0, gold: 150, rum: [3,8],   mapP: 0.05, canFlee: true,  name: 'Bergantín Mercante', flip: true },
-    goleta:    { cat: 'med',   hp: 110, size: 25, speed: 1.5, gold: 110, rum: [1,5],   mapP: 0.05, canFlee: true,  name: 'Goleta Cazadora', flip: true },
-    carabela:  { cat: 'med',   hp: 120, size: 25, speed: 1.1, gold: 120, rum: [2,6],   mapP: 0.05, canFlee: true,  name: 'Carabela de Exploración', flip: true },
-    big:       { cat: 'big',   hp: 150, size: 30, speed: 1.0, gold: 150, rum: [5,10],  mapP: 0.10, canFlee: false, name: 'Barco Grande' },
-    galeon:    { cat: 'big',   hp: 200, size: 30, speed: 0.9, gold: 200, rum: [5,12],  mapP: 0.10, canFlee: false, name: 'Galeón', flip: true },
-    fragata:   { cat: 'big',   hp: 180, size: 30, speed: 1.4, gold: 180, rum: [5,10],  mapP: 0.10, canFlee: false, name: 'Fragata de Guerra', flip: true },
-    acorazado: { cat: 'big',   hp: 300, size: 32, speed: 0.7, gold: 300, rum: [8,15],  mapP: 0.15, canFlee: false, name: 'Barco Acorazado', rare: true },
-    marina:    { cat: 'big',   hp: 250, size: 30, speed: 1.3, gold: 250, rum: [5,12],  mapP: 0.10, canFlee: false, name: 'Barco de la Marina Real', royal: true },
+    normal:    { cat: 'small', hp: 50,  size: 22, speed: 0.8, gold: 50,  rum: [1,3],   mapP: 0.01, canFlee: true,  name: 'Barco Pequeño' },
+    balandra:  { cat: 'small', hp: 40,  size: 22, speed: 1.4, gold: 40,  rum: [1,3],   mapP: 0.01, canFlee: true,  name: 'Balandra', flip: true },
+    corbeta:   { cat: 'small', hp: 60,  size: 22, speed: 1.8, gold: 70,  rum: [1,4],   mapP: 0.02, canFlee: true,  name: 'Corbeta Corsaria', flip: true },
+    canonero:  { cat: 'small', hp: 70,  size: 24, speed: 0.6, gold: 60,  rum: [1,3],   mapP: 0.01, canFlee: false, name: 'Cañonero de Remo', flip: true },
+    med:       { cat: 'med',   hp: 100, size: 28, speed: 1.2, gold: 100, rum: [1,5],   mapP: 0.05, canFlee: true,  name: 'Barco Mediano' },
+    bergantin: { cat: 'med',   hp: 90,  size: 28, speed: 1.0, gold: 150, rum: [3,8],   mapP: 0.05, canFlee: true,  name: 'Bergantín Mercante', flip: true },
+    goleta:    { cat: 'med',   hp: 110, size: 28, speed: 1.5, gold: 110, rum: [1,5],   mapP: 0.05, canFlee: true,  name: 'Goleta Cazadora', flip: true },
+    carabela:  { cat: 'med',   hp: 120, size: 28, speed: 1.1, gold: 120, rum: [2,6],   mapP: 0.05, canFlee: true,  name: 'Carabela de Exploración', flip: true },
+    big:       { cat: 'big',   hp: 150, size: 33, speed: 1.0, gold: 150, rum: [5,10],  mapP: 0.10, canFlee: false, name: 'Barco Grande' },
+    galeon:    { cat: 'big',   hp: 200, size: 33, speed: 0.9, gold: 200, rum: [5,12],  mapP: 0.10, canFlee: false, name: 'Galeón', flip: true },
+    fragata:   { cat: 'big',   hp: 180, size: 33, speed: 1.4, gold: 180, rum: [5,10],  mapP: 0.10, canFlee: false, name: 'Fragata de Guerra', flip: true },
+    acorazado: { cat: 'big',   hp: 300, size: 35, speed: 0.7, gold: 300, rum: [8,15],  mapP: 0.15, canFlee: false, name: 'Barco Acorazado', rare: true },
+    marina:    { cat: 'big',   hp: 250, size: 33, speed: 1.3, gold: 250, rum: [5,12],  mapP: 0.10, canFlee: false, name: 'Barco de la Marina Real', royal: true },
 };
 function shipCat(t) { const d = SHIP_DEFS[t]; return d ? d.cat : 'big'; }
 function shipDef(t) { return SHIP_DEFS[t] || SHIP_DEFS.big; }
@@ -608,7 +608,7 @@ let conquestTimer = 0; // frames hasta el proximo ciclo de oro pasivo / reconqui
 // === FLOTA 0.8.0 ===
 let fleet = []; // {skinId, order} order: 'follow' (seguir) | 'reinforce' (refuerzo)
 let fleetShips = []; // entidades activas {skinId, order, hp, maxHp, x, y, angle, reload}
-const FLEET_HP = 150;
+const FLEET_HP = 150, FLEET_MAX_FOLLOW = 3, FLEET_MAX_REINFORCE = 5;
 function fleetSpriteKey(skinId) {
     const sk = SHIP_SKINS.find(x => x.id === skinId);
     if (!sk) return 'player';
@@ -618,6 +618,16 @@ function fleetSpriteKey(skinId) {
 }
 function assignFleet(skinId, order) {
     if (skinId === player.equippedSkin || !player.ownedSkins.includes(skinId)) return;
+    const followCount = fleet.filter(f => f.order === 'follow' && f.skinId !== skinId).length;
+    const reinforceCount = fleet.filter(f => f.order === 'reinforce' && f.skinId !== skinId).length;
+    if (order === 'follow' && followCount >= FLEET_MAX_FOLLOW) {
+        renderPortMenu('fleet', 'Máximo ' + FLEET_MAX_FOLLOW + ' barcos en modo SEGUIR.', '#e74c3c');
+        return;
+    }
+    if (order === 'reinforce' && reinforceCount >= FLEET_MAX_REINFORCE) {
+        renderPortMenu('fleet', 'Máximo ' + FLEET_MAX_REINFORCE + ' barcos en modo REFUERZO (espera).', '#e74c3c');
+        return;
+    }
     const ex = fleet.find(f => f.skinId === skinId);
     if (ex) ex.order = order; else fleet.push({ skinId, order });
     saveGame(true); syncFleetShips(true);
@@ -1272,17 +1282,24 @@ function loadGame() {
             enemies.push({ type: t, x: p.x + Math.cos(a) * dd, y: p.y + Math.sin(a) * dd, angle: Math.random() * Math.PI * 2, hp: sd.hp, maxHp: sd.hp, size: sd.size, speed: sd.speed, ai: 'approach', reload: 60 + Math.random() * 60, orbitDir: Math.random() < 0.5 ? 1 : -1, bounty: false, reconquest: nm });
         }
     }
-    fleet = Array.isArray(d.fleet) ? d.fleet.filter(f => f && SHIP_SKINS.some(sk => sk.id === f.skinId) && (f.order === 'follow' || f.order === 'reinforce')) : [];
+    const rawFleet = Array.isArray(d.fleet) ? d.fleet.filter(f => f && SHIP_SKINS.some(sk => sk.id === f.skinId) && (f.order === 'follow' || f.order === 'reinforce')) : [];
+    fleet = [];
+    let _cFollow = 0, _cReinf = 0;
+    for (const f of rawFleet) {
+        if (fleet.some(x => x.skinId === f.skinId)) continue;
+        if (f.order === 'follow' && _cFollow < FLEET_MAX_FOLLOW) { fleet.push(f); _cFollow++; }
+        else if (f.order === 'reinforce' && _cReinf < FLEET_MAX_REINFORCE) { fleet.push(f); _cReinf++; }
+    }
     captainRep = Math.max(0, Math.min(100, n(d.captainRep, 20)));
     portRep = (d.portRep && typeof d.portRep === 'object') ? d.portRep : {};
     if (d.bounty && d.bounty.timer > 0) {
         bounty = d.bounty;
         if (bounty.kind === 'hunter') {
             const a = Math.random() * Math.PI * 2;
-            enemies.push({ x: player.gX + Math.cos(a) * 2400, y: player.gY + Math.sin(a) * 2400, angle: Math.random() * Math.PI * 2, hp: 500, maxHp: 500, size: 25, type: 'hunter', reload: 50, canFlee: false, speed: 2.0, bounty: true });
+            enemies.push({ x: player.gX + Math.cos(a) * 2400, y: player.gY + Math.sin(a) * 2400, angle: Math.random() * Math.PI * 2, hp: 500, maxHp: 500, size: 28, type: 'hunter', reload: 50, canFlee: false, speed: 2.0, bounty: true });
         } else {
             const a = Math.random() * Math.PI * 2, dShip = 1500 + Math.random() * 500;
-            enemies.push({ x: player.gX + Math.cos(a) * dShip, y: player.gY + Math.sin(a) * dShip, angle: Math.random() * Math.PI * 2, hp: 150, maxHp: 150, size: 30, type: 'big', reload: 60, canFlee: false, speed: 1.0, ai: 'approach', aiTimer: 3600, bounty: true, threeWay: false, foe: null });
+            enemies.push({ x: player.gX + Math.cos(a) * dShip, y: player.gY + Math.sin(a) * dShip, angle: Math.random() * Math.PI * 2, hp: 150, maxHp: 150, size: 33, type: 'big', reload: 60, canFlee: false, speed: 1.0, ai: 'approach', aiTimer: 3600, bounty: true, threeWay: false, foe: null });
         }
     } else {
         bounty = null;
@@ -1390,7 +1407,7 @@ function huntTargetEnemy() {
 }
 function spawnHuntTarget(m) {
     const a = Math.random() * Math.PI * 2, d = m.dist || (1500 + Math.random() * 500);
-    const hp = m.ship === 'big' ? 150 : 100, size = m.ship === 'big' ? 30 : 25, spd = m.ship === 'big' ? 1.0 : 1.2;
+    const hp = m.ship === 'big' ? 150 : 100, size = m.ship === 'big' ? 33 : 28, spd = m.ship === 'big' ? 1.0 : 1.2;
     enemies.push({ x: player.gX + Math.cos(a) * d, y: player.gY + Math.sin(a) * d, angle: Math.random() * Math.PI * 2, hp, maxHp: hp, size, type: m.ship, reload: 60, canFlee: m.ship !== 'big', speed: spd, ai: 'sail', aiTimer: 360, wanderA: 0, threeWay: false, foe: null, huntTarget: true, targetId: m.targetId });
 }
 function onShipSunk(e) { // caza: hundir al objetivo marcado y volver al puerto de origen a cobrar
@@ -1453,7 +1470,7 @@ function startBounty() {
         bounty = { timer: 20000, kind: 'hunter' }; // un día de juego (~5.6 min)
         if (!enemies.some(e => e.type === 'hunter')) {
             const a = Math.random() * Math.PI * 2;
-            enemies.push({ x: player.gX + Math.cos(a) * 2400, y: player.gY + Math.sin(a) * 2400, angle: Math.random() * Math.PI * 2, hp: 500, maxHp: 500, size: 25, type: 'hunter', reload: 50, canFlee: false, speed: 2.0, bounty: true });
+            enemies.push({ x: player.gX + Math.cos(a) * 2400, y: player.gY + Math.sin(a) * 2400, angle: Math.random() * Math.PI * 2, hp: 500, maxHp: 500, size: 28, type: 'hunter', reload: 50, canFlee: false, speed: 2.0, bounty: true });
         } else { const h = enemies.find(e => e.type === 'hunter'); if (h) h.bounty = true; }
         showMsg("⚠️ ¡EL CAZADOR TE BUSCA! Robaste... y él lo sabe.", "#c0392b"); playMusic('hunter'); sfx('cannon');
     } else { // 75%: 1 o 2 barcos grandes
@@ -1461,7 +1478,7 @@ function startBounty() {
         const n = Math.random() < 0.5 ? 1 : 2;
         for (let i = 0; i < n; i++) {
             const a = Math.random() * Math.PI * 2, d = 1500 + Math.random() * 500;
-            enemies.push({ x: player.gX + Math.cos(a) * d, y: player.gY + Math.sin(a) * d, angle: Math.random() * Math.PI * 2, hp: 150, maxHp: 150, size: 30, type: 'big', reload: 60, canFlee: false, speed: 1.0, ai: 'approach', aiTimer: 3600, bounty: true, threeWay: false, foe: null });
+            enemies.push({ x: player.gX + Math.cos(a) * d, y: player.gY + Math.sin(a) * d, angle: Math.random() * Math.PI * 2, hp: 150, maxHp: 150, size: 33, type: 'big', reload: 60, canFlee: false, speed: 1.0, ai: 'approach', aiTimer: 3600, bounty: true, threeWay: false, foe: null });
         }
         showMsg(`⚠️ ¡Te buscan! ${n === 1 ? 'Un barco grande' : 'Dos barcos grandes'} te cazan como represalia.`, "#c0392b"); sfx('cannon');
     }
@@ -1798,8 +1815,6 @@ function drawFullMap() {
         if (fs.hp <= 0) return;
         const mx = cx + fs.x * scale, my = cy + fs.y * scale;
         drawMapSprite(mapCtx, fleetSpriteKey(fs.skinId), mx, my, 19 / z, fs.angle || 0, true, 1);
-        mapCtx.strokeStyle = '#2ecc71'; mapCtx.lineWidth = 2 / z;
-        mapCtx.beginPath(); mapCtx.arc(mx, my, 12 / z, 0, Math.PI * 2); mapCtx.stroke();
     });
     if (rumorMark) { const mx = cx + rumorMark.x * scale, my = cy + rumorMark.y * scale; mapCtx.fillStyle = "red"; mapCtx.font = `bold ${16 / z}px Arial`; mapCtx.textAlign = "center"; mapCtx.fillText("X", mx, my + 5 / z); }
     if (destination) {
@@ -1886,7 +1901,7 @@ function updateProceduralSpawns() {
         const p = CFG.hunterBaseP + CFG.hunterStepP * Math.floor((gold - CFG.hunterGold) / 1000);
         if (Math.random() < p) {
             const a = ang();
-            enemies.push({ x: player.gX + Math.cos(a) * 2400, y: player.gY + Math.sin(a) * 2400, angle: ang(), hp: 500, maxHp: 500, size: 25, type: 'hunter', reload: 50, canFlee: false, speed: 2.0 });
+            enemies.push({ x: player.gX + Math.cos(a) * 2400, y: player.gY + Math.sin(a) * 2400, angle: ang(), hp: 500, maxHp: 500, size: 28, type: 'hunter', reload: 50, canFlee: false, speed: 2.0 });
             showMsg("⚠️ ¡EL CAZADOR TE HA ENCONTRADO!", "#c0392b"); playMusic('hunter'); sfx('cannon');
         }
     }
@@ -1894,7 +1909,7 @@ function updateProceduralSpawns() {
     if (isNight() && ghostCD <= 0 && !hasType('ghost') && Math.random() < CFG.ghostP * (ultratumba ? CFG.ghostBoost : 1)) {
         const a = ang();
         // Durante la noche de ultratumba el Fantasma es el doble de fuerte (x2 dano) y +15% de vida
-        enemies.push({ x: player.gX + Math.cos(a) * 2200, y: player.gY + Math.sin(a) * 2200, angle: ang(), hp: ultratumba ? 1150 : 1000, maxHp: ultratumba ? 1150 : 1000, size: 35, type: 'ghost', reload: 60, canFlee: false, noEscape: true, speed: 2.2, buffed: !!ultratumba });
+        enemies.push({ x: player.gX + Math.cos(a) * 2200, y: player.gY + Math.sin(a) * 2200, angle: ang(), hp: ultratumba ? 1150 : 1000, maxHp: ultratumba ? 1150 : 1000, size: 38, type: 'ghost', reload: 60, canFlee: false, noEscape: true, speed: 2.2, buffed: !!ultratumba });
         showMsg(ultratumba ? "👻 ¡EL FANTASMA DE ULTRATUMBA!" : "¡SENTIRÁS EL FRÍO!", "#2ecc71"); playMusic('ghost'); sfx('ghost');
     }
     // Barcos normales 0.8.0: por categoria (chico 50% / mediano 30% / grande 20%) con variedad dentro de cada una (los grandes nunca huyen)
@@ -2658,7 +2673,7 @@ function renderPortMenu(screen, msg, col) {
             <div class="port-option" onclick="renderPortMenu('shipyard')"><span>🛠️ Astillero</span></div>
             <div class="port-option" onclick="renderPortMenu('armory')"><span>💣 Armería</span><span>${player.ammo}/${AMMO_MAX}</span></div>
             <div class="port-option" onclick="renderPortMenu('attack')"><span>⚔️ Atacar puerto</span></div>
-            <div class="port-option" onclick="renderPortMenu('fleet')"><span>⚓ Flota</span><span>${fleet.length} barco(s)</span></div>
+            <div class="port-option" onclick="renderPortMenu('fleet')"><span>⚓ Flota</span><span>${fleet.length}/${FLEET_MAX_FOLLOW + FLEET_MAX_REINFORCE} barco(s)</span></div>
             <div class="port-option" onclick="restInPort()"><span>🛌 Descansar (guardar)</span></div>
             <div class="port-option active" onclick="exitPort()"><span>⛵ ZARPAR</span></div>`;
     } else if (screen === 'tavern') {
@@ -2691,7 +2706,10 @@ function renderPortMenu(screen, msg, col) {
             + `<div class="port-option active" onclick="renderPortMenu('main')"><span>🔙 Volver</span></div>`;
     } else if (screen === 'fleet') {
         const owned = SHIP_SKINS.filter(sk => player.ownedSkins.includes(sk.id) && sk.id !== player.equippedSkin);
+        const followCount = fleet.filter(f => f.order === 'follow').length;
+        const reinforceCount = fleet.filter(f => f.order === 'reinforce').length;
         h += say('"Tu flota, capitán. Las skins que tienes pueden navegar contigo."');
+        h += `<div class="npc-text" style="color:#f1c40f;min-height:auto;margin-bottom:6px">⚓ Seguir: ${followCount}/${FLEET_MAX_FOLLOW} &nbsp;|&nbsp; 🛡️ Espera: ${reinforceCount}/${FLEET_MAX_REINFORCE}</div>`;
         if (owned.length === 0) {
             h += `<div class="npc-text">No tienes otras skins. Compra una en el Astillero (Cambiar estilo) para sumarla a tu flota.</div>`;
         }
@@ -2700,12 +2718,14 @@ function renderPortMenu(screen, msg, col) {
             const thumb = `<img class="skin-thumb" src="${sk.path}" alt="" onerror="this.style.display='none'">`;
             const info = `<div class="skin-row">${thumb}<div class="skin-info"><span>${sk.name}</span><span class="skin-rarity" style="color:${sk.color}">${sk.rarity}</span></div></div>`;
             if (!asg) {
-                h += `<div class="port-option" style="align-items:center">${info}<span><span style="color:#2ecc71;cursor:pointer" onclick="assignFleet('${sk.id}','follow')">⚓ SEGUIR</span> &nbsp; <span style="color:#f1c40f;cursor:pointer" onclick="assignFleet('${sk.id}','reinforce')">🛡️ REFUERZO</span></span></div>`;
+                const fOp = followCount >= FLEET_MAX_FOLLOW ? 'opacity:.45;' : '';
+                const rOp = reinforceCount >= FLEET_MAX_REINFORCE ? 'opacity:.45;' : '';
+                h += `<div class="port-option" style="align-items:center">${info}<span><span style="${fOp}color:#2ecc71;cursor:pointer" onclick="assignFleet('${sk.id}','follow')">⚓ SEGUIR</span> &nbsp; <span style="${rOp}color:#f1c40f;cursor:pointer" onclick="assignFleet('${sk.id}','reinforce')">🛡️ REFUERZO</span></span></div>`;
             } else {
                 h += `<div class="port-option" style="align-items:center;background:#1e8449;color:#fff;border-color:#2ecc71">${info}<span>${asg.order === 'follow' ? '⚓ SIGUIENDO' : '🛡️ REFUERZO'} &nbsp; <span style="color:#f1c40f;cursor:pointer" onclick="removeFleet('${sk.id}')">❌ Quitar</span></span></div>`;
             }
         });
-        h += `<div class="npc-text" style="font-size:12px">SEGUIR: te acompaña siempre y entra a todas las batallas. REFUERZO: solo entra a batallas de arena (ataques y conquistas de puertos).</div>`;
+        h += `<div class="npc-text" style="font-size:12px">SEGUIR (máx. ${FLEET_MAX_FOLLOW}): te acompaña siempre y entra a todas las batallas. REFUERZO (máx. ${FLEET_MAX_REINFORCE}): en espera para atacar, solo entra a batallas de arena (ataques y conquistas de puertos).</div>`;
         h += `<div class="port-option active" onclick="renderPortMenu('main')"><span>🔙 Volver</span></div>`;
     } else if (screen === 'attack') {
         const p = currentPort;
@@ -2875,6 +2895,8 @@ function equipShipSkin(id) {
     const s = SHIP_SKINS.find(x => x.id === id);
     if (!s || !player.ownedSkins.includes(id)) return;
     player.equippedSkin = id;
+    fleet = fleet.filter(f => f.skinId !== id);
+    fleetShips = fleetShips.filter(fs => fs.skinId !== id);
     saveGame(true);
     sfx('coin');
     const dmgNote = (id === 'original' && player.hp < player.maxHp * 0.5) ? ' (repara el casco para lucirlo)' : '';
@@ -3716,7 +3738,8 @@ function draw() {
         const p = getScr(fs.x, fs.y);
         if (vis(p, 100)) {
             const k = fleetSpriteKey(fs.skinId);
-            drawSprite(k, p.x, p.y, 75, fs.angle, 1, false, FB[k]); // igual que el barco del jugador: sin PI extra (las skins apuntan abajo como el barco original)
+            const fsSize = fs.skinId === 'kraken' ? 73 : (fs.skinId === 'abismo' ? 82 : 72);
+            drawSprite(k, p.x, p.y, fsSize, fs.angle, 1, false, FB[k]); // igual que el barco del jugador: sin PI extra (las skins apuntan abajo como el barco original)
             ctx.fillStyle = 'black'; ctx.fillRect(p.x - 20, p.y - 40, 40, 5);
             ctx.fillStyle = '#2ecc71'; ctx.fillRect(p.x - 20, p.y - 40, 40 * Math.max(0, fs.hp / fs.maxHp), 5);
         }
@@ -3758,7 +3781,7 @@ function draw() {
         }
     });
     if (gameState !== STATE.MENU) {
-        const pSize = (player.equippedSkin === 'kraken' || player.equippedSkin === 'abismo') ? 76 : 65;
+        const pSize = player.equippedSkin === 'kraken' ? 73 : (player.equippedSkin === 'abismo' ? 82 : 72);
         drawSprite(getPlayerSpriteKey(), cx, cy, pSize, player.angle, 1, false, FB.player);
     }
 
@@ -3930,8 +3953,6 @@ function draw() {
             const dx = (fs.x - player.gX) * scale, dy = (fs.y - player.gY) * scale;
             if (!inMap(dx, dy)) return;
             drawMapSprite(ctx, fleetSpriteKey(fs.skinId), mid + dx, mid + dy, 16, fs.angle || 0, true, 1);
-            ctx.strokeStyle = '#2ecc71'; ctx.lineWidth = 1.5;
-            ctx.beginPath(); ctx.arc(mid + dx, mid + dy, 10, 0, Math.PI * 2); ctx.stroke();
         });
         drawTriangle(ctx, mid, mid, 6, player.angle);
         ctx.restore();
@@ -3955,6 +3976,8 @@ function draw() {
             if (ax > W - (150 * MINIMAP_SCALE + 25) && ay < 150 * MINIMAP_SCALE + 40) ax = W - (150 * MINIMAP_SCALE + 35);
             if (ay > H - 160) ay = H - 170;
             const aa = Math.atan2(dx, -dy);
+            ctx.save();
+            ctx.globalAlpha = 0.5;
             ctx.save(); ctx.translate(ax, ay); ctx.rotate(aa);
             ctx.fillStyle = "#2ecc71"; ctx.strokeStyle = "#000"; ctx.lineWidth = 2;
             ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(13, 12); ctx.lineTo(0, 6); ctx.lineTo(-13, 12); ctx.closePath();
@@ -3963,6 +3986,7 @@ function draw() {
             ctx.font = "bold 13px sans-serif"; ctx.textAlign = "center"; ctx.strokeStyle = "black"; ctx.lineWidth = 3; ctx.fillStyle = "#2ecc71";
             const ty = ay > H - 110 ? ay - 24 : ay + 26;
             ctx.strokeText(fmtDist(dF), ax, ty); ctx.fillText(fmtDist(dF), ax, ty);
+            ctx.restore();
         });
     }
     // Destino: flecha en el borde de la pantalla + metros que faltan
