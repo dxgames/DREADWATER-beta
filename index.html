@@ -616,6 +616,7 @@ function fleetSpriteKey(skinId) {
     if (sk.id === 'abismo') return 'skin_abismo_f0';
     return sk.sprite;
 }
+function skinDrawAngle(key, a) { return (typeof key === 'string' && key.indexOf('skin_abismo') === 0) ? a + Math.PI : a; } // el Abismo apunta ARRIBA en su sprite (opuesto al barco jugador); giro de 180 en el index
 function assignFleet(skinId, order) {
     if (skinId === player.equippedSkin || !player.ownedSkins.includes(skinId)) return;
     const followCount = fleet.filter(f => f.order === 'follow' && f.skinId !== skinId).length;
@@ -1814,7 +1815,7 @@ function drawFullMap() {
     fleetShips.forEach(fs => {
         if (fs.hp <= 0) return;
         const mx = cx + fs.x * scale, my = cy + fs.y * scale;
-        drawMapSprite(mapCtx, fleetSpriteKey(fs.skinId), mx, my, 13 / z, fs.angle || 0, true, 1);
+        drawMapSprite(mapCtx, fleetSpriteKey(fs.skinId), mx, my, 13 / z, skinDrawAngle(fleetSpriteKey(fs.skinId), fs.angle || 0), true, 1);
     });
     if (rumorMark) { const mx = cx + rumorMark.x * scale, my = cy + rumorMark.y * scale; mapCtx.fillStyle = "red"; mapCtx.font = `bold ${16 / z}px Arial`; mapCtx.textAlign = "center"; mapCtx.fillText("X", mx, my + 5 / z); }
     if (destination) {
@@ -1826,11 +1827,11 @@ function drawFullMap() {
     drawTriangle(mapCtx, cx + player.gX * scale, cy + player.gY * scale, 8 / z, player.angle);
     mapCtx.restore();
 }
-canvas.addEventListener('pointerdown', e => {
+canvas.addEventListener('click', e => {
     if (gameState !== STATE.ROAMING) return;
     const r = canvas.getBoundingClientRect();
     if (e.clientX - r.left > canvas.width - (150 * MINIMAP_SCALE + 22) && e.clientY - r.top < 150 * MINIMAP_SCALE + 30) openMap();
-});
+}); // un solo toque abre el mapa: con pointerdown el click que seguia al toque caia sobre la pantalla del mapa y lo cerraba al instante
 
 // === UTILIDADES ===
 function dist(x1, y1, x2, y2) { return Math.hypot(x2 - x1, y2 - y1); }
@@ -3739,7 +3740,7 @@ function draw() {
         if (vis(p, 100)) {
             const k = fleetSpriteKey(fs.skinId);
             const fsSize = fs.skinId === 'kraken' ? 73 : (fs.skinId === 'abismo' ? 82 : 72);
-            drawSprite(k, p.x, p.y, fsSize, fs.angle, 1, false, FB[k]); // igual que el barco del jugador: sin PI extra (las skins apuntan abajo como el barco original)
+            drawSprite(k, p.x, p.y, fsSize, skinDrawAngle(k, fs.angle), 1, false, FB[k]); // las skins apuntan abajo como el barco original; el Abismo lleva su giro en skinDrawAngle
             ctx.fillStyle = 'black'; ctx.fillRect(p.x - 20, p.y - 40, 40, 5);
             ctx.fillStyle = '#2ecc71'; ctx.fillRect(p.x - 20, p.y - 40, 40 * Math.max(0, fs.hp / fs.maxHp), 5);
         }
@@ -3782,7 +3783,7 @@ function draw() {
     });
     if (gameState !== STATE.MENU) {
         const pSize = player.equippedSkin === 'kraken' ? 73 : (player.equippedSkin === 'abismo' ? 82 : 72);
-        drawSprite(getPlayerSpriteKey(), cx, cy, pSize, player.angle, 1, false, FB.player);
+        const pk = getPlayerSpriteKey(); drawSprite(pk, cx, cy, pSize, skinDrawAngle(pk, player.angle), 1, false, FB.player);
     }
 
     // Noche
@@ -3952,7 +3953,7 @@ function draw() {
             if (fs.hp <= 0) return;
             const dx = (fs.x - player.gX) * scale, dy = (fs.y - player.gY) * scale;
             if (!inMap(dx, dy)) return;
-            drawMapSprite(ctx, fleetSpriteKey(fs.skinId), mid + dx, mid + dy, 11, fs.angle || 0, true, 1);
+            drawMapSprite(ctx, fleetSpriteKey(fs.skinId), mid + dx, mid + dy, 11, skinDrawAngle(fleetSpriteKey(fs.skinId), fs.angle || 0), true, 1);
         });
         drawTriangle(ctx, mid, mid, 6, player.angle);
         ctx.restore();
@@ -3960,8 +3961,7 @@ function draw() {
         ctx.save(); ctx.translate(W - msv - m, m); ctx.scale(MM, MM);
         ctx.strokeStyle = '#f1c40f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(mid, mid, mid - 1, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
-        ctx.font = "bold 10px sans-serif"; ctx.textAlign = "center"; ctx.strokeStyle = "black"; ctx.lineWidth = 3; ctx.fillStyle = "white";
-        ctx.strokeText("⏸ toca = pausa", W - msv - m + msv / 2, m + msv + 12); ctx.fillText("⏸ toca = pausa", W - msv - m + msv / 2, m + msv + 12);
+
     }
     // Barcos de la flota: flecha verde por barco indicando su posición y dirección (como la de los objetivos)
     if (gameState === STATE.ROAMING || gameState === STATE.BATTLE) {
