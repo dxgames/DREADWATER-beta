@@ -1569,7 +1569,12 @@ function updateProceduralSpawns() {
     // Aparición por probabilidad: SOLO cuando coinciden noche+tormenta (5%) o ultratumba+tormenta (20%).
     // Se tira el dado una sola vez por cada vez que coinciden los dos eventos.
     if (!krakenActive && krakenCD <= 0 && !hasType('kraken')) {
-        const overlap = (ultratumba && storm) ? 'ultra' : (storm && isNight()) ? 'night' : null;
+        // La tormenta solo cuenta si el jugador esta DENTRO de ella (ojo o zona fuerte).
+        // Antes bastaba con que existiera una tormenta en cualquier parte del mapa,
+        // aunque estuviera a 14000 px y el cielo se viera despejado.
+        const _sz = getStormZone(player.gX, player.gY);
+        const _inStorm = (_sz === 'eye' || _sz === 'strong');
+        const overlap = (ultratumba && isNight() && _inStorm) ? 'ultra' : (_inStorm && isNight()) ? 'night' : null;
         if (!overlap) { krakenOverlapRolled = false; }
         else if (!krakenOverlapRolled) {
             krakenOverlapRolled = true;
@@ -2569,7 +2574,9 @@ function update() {
                 showMsg("🌫️ ¡NOCHE DE ULTRATUMBA!", "#2ecc71"); sfx('ghost');
             }
             // Al amanecer, el Fantasma se desvanece (regla general, no solo del evento)
-            if (!n) { const gi = enemies.findIndex(e => e.type === 'ghost'); if (gi >= 0) { enemies.splice(gi, 1); showMsg("👻 El Fantasma se desvanece con el amanecer", "#2ecc71"); updateCombatMusic(); } }
+            // La noche de ultratumba tambien termina al amanecer: es un evento de NOCHE y no
+            // debe quedar activa de dia (antes duraba 5 min y la noche solo 3 min).
+            if (!n) { ultratumba = false; const gi = enemies.findIndex(e => e.type === 'ghost'); if (gi >= 0) { enemies.splice(gi, 1); showMsg("👻 El Fantasma se desvanece con el amanecer", "#2ecc71"); updateCombatMusic(); } }
         }
         if (player.isSailing && ++player.rumConsumptionTimer > 1800) { if (player.inventory.rum > 0) { player.inventory.rum--; if (player.inventory.rum === 0) showMsg("🍾 ¡Te quedaste sin ron! Vas a medio gas", "#e67e22"); } player.rumConsumptionTimer = 0; }
     }
