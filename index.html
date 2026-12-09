@@ -612,8 +612,8 @@ const FLEET_HP = 150, FLEET_MAX_FOLLOW = 3, FLEET_MAX_REINFORCE = 5;
 function fleetSpriteKey(skinId) {
     const sk = SHIP_SKINS.find(x => x.id === skinId);
     if (!sk) return 'player';
-    if (sk.id === 'kraken') return 'skin_kraken';
-    if (sk.id === 'abismo') return 'skin_abismo_f0';
+    if (sk.id === 'kraken') return 'skin_kraken_sheet'; // igual que el jugador: hoja animada (14 cuadros), mismo tamano y con movimiento
+    if (sk.id === 'abismo') return 'skin_abismo_f' + (Math.floor(gameTime / 0.6) % 8); // igual que el jugador: cuadro actual, con movimiento
     return sk.sprite;
 }
 function skinDrawAngle(key, a) { return (typeof key === 'string' && key.indexOf('skin_abismo') === 0) ? a + Math.PI : a; } // el Abismo apunta ARRIBA en su sprite (opuesto al barco jugador); giro de 180 en el index
@@ -1804,7 +1804,7 @@ function drawFullMap() {
         drawMapSprite(mapCtx, 'island', mx, my, 25 / z);
         if (t.active) { mapCtx.font = `bold ${14 / z}px Arial`; mapCtx.textAlign = "center"; mapCtx.lineWidth = 2 / z; mapCtx.strokeStyle = 'rgba(0,0,0,0.8)'; mapCtx.strokeText('X', mx, my + 5 / z); mapCtx.fillStyle = t.missionLoot ? '#fff200' : 'red'; mapCtx.fillText('X', mx, my + 5 / z); }
     });
-    rocks.forEach(r => drawMapSprite(mapCtx, 'rock', cx + r.x * scale, cy + r.y * scale, Math.max(15, r.size * 0.22) / z));
+    // (las rocas ya no se dibujan en el mapa ampliado)
     wrecks.forEach(w => { if (w.state !== 'sinking') drawMapSprite(mapCtx, 'wreck', cx + w.x * scale, cy + w.y * scale, 17 / z, w.angle || 0, true, w.alpha ?? 1); });
     enemies.forEach(e => {
         const mx = cx + e.x * scale, my = cy + e.y * scale;
@@ -2673,7 +2673,7 @@ function renderPortMenu(screen, msg, col) {
             <div class="port-option" onclick="renderPortMenu('tavern')"><span>🍺 Taberna</span></div>
             <div class="port-option" onclick="renderPortMenu('shipyard')"><span>🛠️ Astillero</span></div>
             <div class="port-option" onclick="renderPortMenu('armory')"><span>💣 Armería</span><span>${player.ammo}/${AMMO_MAX}</span></div>
-            <div class="port-option" onclick="renderPortMenu('attack')"><span>⚔️ Atacar puerto</span></div>
+            ${(currentPort && conqueredPorts[currentPort.name]) ? '' : `<div class="port-option" onclick="renderPortMenu('attack')"><span>⚔️ Atacar puerto</span></div>`}
             <div class="port-option" onclick="renderPortMenu('fleet')"><span>⚓ Flota</span><span>${fleet.length}/${FLEET_MAX_FOLLOW + FLEET_MAX_REINFORCE} barco(s)</span></div>
             <div class="port-option" onclick="restInPort()"><span>🛌 Descansar (guardar)</span></div>
             <div class="port-option active" onclick="exitPort()"><span>⛵ ZARPAR</span></div>`;
@@ -3942,7 +3942,7 @@ function draw() {
         wrecks.forEach(w => { if (w.state === 'sinking') return; const dx = (w.x - player.gX) * scale, dy = (w.y - player.gY) * scale; if (inMap(dx, dy)) { const wi = sprites.wreck; if (wi && wi.complete && wi.naturalWidth > 0) { ctx.save(); ctx.translate(mid + dx, mid + dy); ctx.rotate(w.angle || 0); ctx.globalAlpha = w.alpha ?? 1; ctx.drawImage(wi, -8, -8, 16, 16); ctx.restore(); } else { ctx.font = "10px Arial"; ctx.fillText(w.state === 'uninspected' ? "💀" : "⚓", mid + dx - 5, mid + dy + 4); } } });
         if (rumorMark) { const dx = (rumorMark.x - player.gX) * scale, dy = (rumorMark.y - player.gY) * scale; if (inMap(dx, dy)) { ctx.fillStyle = "red"; ctx.font = "bold 12px Arial"; ctx.fillText("X", mid + dx - 4, mid + dy + 4); } }
         islands.forEach(i => { const dx = (i.x - player.gX) * scale, dy = (i.y - player.gY) * scale; if (inMap(dx, dy)) drawMapSprite(ctx, 'island', mid + dx, mid + dy, 16); });
-        rocks.forEach(r => { const dx = (r.x - player.gX) * scale, dy = (r.y - player.gY) * scale; if (inMap(dx, dy)) drawMapSprite(ctx, 'rock', mid + dx, mid + dy, 13); });
+        // (las rocas ya no se dibujan en el minimapa)
         enemies.forEach(e => {
             const dx = (e.x - player.gX) * scale, dy = (e.y - player.gY) * scale; if (!inMap(dx, dy)) return;
             if (e.type === 'kraken') drawMapSprite(ctx, 'krakenHead', mid + dx, mid + dy, 28);
