@@ -3444,7 +3444,7 @@ function draw() {
         const p = getScr(fs.x, fs.y);
         if (vis(p, 100)) {
             const k = fleetSpriteKey(fs.skinId);
-            drawSprite(k, p.x, p.y, 75, fs.angle + Math.PI, 1, false, FB[k]);
+            drawSprite(k, p.x, p.y, 75, fs.angle, 1, false, FB[k]); // igual que el barco del jugador: sin PI extra (las skins apuntan abajo como el barco original)
             ctx.fillStyle = 'black'; ctx.fillRect(p.x - 20, p.y - 40, 40, 5);
             ctx.fillStyle = '#2ecc71'; ctx.fillRect(p.x - 20, p.y - 40, 40 * Math.max(0, fs.hp / fs.maxHp), 5);
         }
