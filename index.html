@@ -254,8 +254,8 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
 
 <div id="dialog-modal">
     <div id="dialog-text" style="margin-bottom:20px;font-style:italic"></div>
-    <button class="btn-ui" id="btn-dialog-accept" style="padding:5px 20px;font-size:14px;display:none" onclick="acceptRumor()">✔ Aceptar</button>
-    <button class="btn-ui" style="padding:5px 20px;font-size:14px" onclick="closeDialog()">Cerrar</button>
+    <button class="btn-ui" id="btn-dialog-accept" style="padding:5px 20px;font-size:14px;display:none" onclick="acceptDialog()">✔ Aceptar</button>
+    <button class="btn-ui" id="btn-dialog-close" style="padding:5px 20px;font-size:14px" onclick="closeDialog()">Cerrar</button>
 </div>
 
 <div id="main-menu" class="ui-layer visible">
@@ -599,13 +599,13 @@ const SPR = { normal: 'shipSmall', med: 'shipMed', big: 'shipBig', ghost: 'ghost
 // Tabla central de barcos enemigos. cat: 'small' | 'med' | 'big'. La IA, el botin, la musica y las escaramuzas usan la categoria.
 const SHIP_DEFS = {
     normal:    { cat: 'small', hp: 50,  size: 22, speed: 0.8, gold: 50,  rum: [1,3],   mapP: 0.01, canFlee: true,  name: 'Barco Pequeño' },
-    balandra:  { cat: 'small', hp: 40,  size: 22, speed: 1.4, gold: 40,  rum: [1,3],   mapP: 0.01, canFlee: true,  name: 'Balandra', flip: true },
+    balandra:  { cat: 'small', hp: 40,  size: 22, speed: 1.9, gold: 40,  rum: [1,3],   mapP: 0.01, canFlee: true,  name: 'Balandra', flip: true },
     corbeta:   { cat: 'small', hp: 60,  size: 22, speed: 1.8, gold: 70,  rum: [1,4],   mapP: 0.02, canFlee: true,  name: 'Corbeta Corsaria', flip: true },
-    canonero:  { cat: 'small', hp: 70,  size: 24, speed: 0.6, gold: 60,  rum: [1,3],   mapP: 0.01, canFlee: false, name: 'Cañonero de Remo', flip: true },
+    canonero:  { cat: 'small', hp: 70,  size: 24, speed: 2.2, gold: 60,  rum: [1,3],   mapP: 0.01, canFlee: false, name: 'Cañonero de Remo', flip: true },
     med:       { cat: 'med',   hp: 100, size: 28, speed: 1.2, gold: 100, rum: [1,5],   mapP: 0.05, canFlee: true,  name: 'Barco Mediano' },
     bergantin: { cat: 'med',   hp: 90,  size: 28, speed: 1.0, gold: 150, rum: [3,8],   mapP: 0.05, canFlee: true,  name: 'Bergantín Mercante', flip: true },
     goleta:    { cat: 'med',   hp: 110, size: 28, speed: 1.5, gold: 110, rum: [1,5],   mapP: 0.05, canFlee: true,  name: 'Goleta Cazadora', flip: true },
-    carabela:  { cat: 'med',   hp: 120, size: 28, speed: 1.1, gold: 120, rum: [2,6],   mapP: 0.05, canFlee: true,  name: 'Carabela de Exploración', flip: true },
+    carabela:  { cat: 'med',   hp: 180, size: 28, speed: 1.1, gold: 200, rum: [4,10],  mapP: 0.10, canFlee: true,  name: 'Carabela de Exploración', flip: true },
     big:       { cat: 'big',   hp: 150, size: 33, speed: 1.0, gold: 150, rum: [5,10],  mapP: 0.10, canFlee: false, name: 'Barco Grande' },
     galeon:    { cat: 'big',   hp: 200, size: 33, speed: 0.9, gold: 200, rum: [5,12],  mapP: 0.10, canFlee: false, name: 'Galeón', flip: true },
     fragata:   { cat: 'big',   hp: 180, size: 33, speed: 1.4, gold: 180, rum: [5,10],  mapP: 0.10, canFlee: false, name: 'Fragata de Guerra', flip: true },
@@ -957,6 +957,46 @@ function collectFloatChest(c) {
     addCaptainRep(2, true);
     showMsg(`💰 ¡Cofre flotante! +${g} ORO / +${rum} RON`, '#f1c40f'); sfx('coin');
 }
+let pendingEscort = null;
+const ESCORT_CHANCE = 0.5; // probabilidad de que el naufrago pida que lo lleves a un puerto
+function offerEscortMission() {
+    if (activeMission || pendingEscort) return; // no pisar una mision activa
+    if (Math.random() >= ESCORT_CHANCE) return;
+    // Puerto mas cercano (para excluirlo) y destino aleatorio
+    let nearest = null, nearestD = Infinity;
+    for (const p of ports) {
+        const d = dist(player.gX, player.gY, p.x, p.y);
+        if (d < nearestD) { nearestD = d; nearest = p; }
+    }
+    const candidates = ports.filter(p => p !== nearest);
+    if (!candidates.length) return;
+    const dest = candidates[Math.floor(Math.random() * candidates.length)];
+    const name = PASSENGER_NAMES[Math.floor(Math.random() * PASSENGER_NAMES.length)];
+    const reward = 50 + Math.floor(Math.random() * 101); // oro bajo aleatorio: 50-150
+    const d = dist(player.gX, player.gY, dest.x, dest.y);
+    pendingEscort = { kind: 'pasajero', originPort: nearest ? nearest.name : 'Altamar', dest: dest.name, dist: d, name, reward };
+    $('dialog-text').innerText = `¡Gracias por rescatarme, capitán! Por favor, llévame a ${dest.name}. Te recompensaré con ${reward} de oro.`;
+    $('btn-dialog-accept').style.display = 'inline-block';
+    $('btn-dialog-close').innerText = '✖ Rechazar';
+    $('dialog-modal').style.display = 'block';
+    pauseGame();
+}
+function acceptDialog() {
+    if (pendingEscort) return acceptEscort();
+    return acceptRumor();
+}
+function acceptEscort() {
+    const m = pendingEscort; pendingEscort = null;
+    $('btn-dialog-accept').style.display = 'none';
+    $('dialog-modal').style.display = 'none';
+    $('btn-dialog-close').innerText = 'Cerrar';
+    resumeGame();
+    if (!m) return;
+    activeMission = m;
+    const p = ports.find(q => q.name === m.dest);
+    if (p) destination = { x: p.x, y: p.y };
+    showMsg(`📜 Misión aceptada: ${missionText(m)}`, "#f1c40f"); sfx('coin');
+}
 function rescueCastaway(c) {
     if (!c.active || !isPlayerStopped()) return;
     c.active = false;
@@ -964,6 +1004,7 @@ function rescueCastaway(c) {
     stats.castaways++; checkAchievements();
     addCaptainRep(5);
     showMsg('🛟 ¡Rescataste a un náufrago! +20 ORO y tu fama crece.', '#2ecc71'); sfx('coin');
+    offerEscortMission();
 }
 
 const SHIP_SKINS = [
@@ -1672,7 +1713,7 @@ function resetSave() {
     location.reload();
 }
 function vibrate(ms) { if (navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) {} } }
-function closeDialog() { $('dialog-modal').style.display = 'none'; $('btn-dialog-accept').style.display = 'none'; pendingRumor = null; }
+function closeDialog() { $('dialog-modal').style.display = 'none'; $('btn-dialog-accept').style.display = 'none'; $('btn-dialog-close').innerText = 'Cerrar'; pendingRumor = null; if (pendingEscort) { pendingEscort = null; resumeGame(); } }
 
 // === PANTALLA COMPLETA Y HORIZONTAL ===
 function goLandscape() {
@@ -2079,7 +2120,16 @@ function updateProceduralSpawns() {
         const table = r < 0.2 ? SPAWN_BIG : r < 0.5 ? SPAWN_MED : SPAWN_SMALL;
         const type = pickSpawnType(table), d = shipDef(type);
         const merchant = type === 'bergantin' && Math.random() < 0.3;
-        enemies.push({ x: player.gX + Math.cos(a) * 2400, y: player.gY + Math.sin(a) * 2400, angle: ang(), hp: d.hp, maxHp: d.hp, size: d.size, type, reload: 60, canFlee: d.canFlee, speed: d.speed, ai: 'sail', aiTimer: 200 + Math.random() * 300, wanderA: ang(), merchant: merchant || undefined });
+        const sx = player.gX + Math.cos(a) * 2400, sy = player.gY + Math.sin(a) * 2400;
+        enemies.push({ x: sx, y: sy, angle: ang(), hp: d.hp, maxHp: d.hp, size: d.size, type, reload: 60, canFlee: d.canFlee, speed: d.speed, ai: 'sail', aiTimer: 200 + Math.random() * 300, wanderA: ang(), merchant: merchant || undefined });
+        if (type === 'carabela') {
+            // La carabela no ataca: normalmente va escoltada por un barco grande o mediano
+            const escortPool = Math.random() < 0.5 ? ['big', 'galeon', 'fragata'] : ['med', 'bergantin', 'goleta'];
+            const et = escortPool[Math.floor(Math.random() * escortPool.length)];
+            const ed = shipDef(et);
+            const ea = ang(), edd = 200 + Math.random() * 200;
+            enemies.push({ x: sx + Math.cos(ea) * edd, y: sy + Math.sin(ea) * edd, angle: ang(), hp: ed.hp, maxHp: ed.hp, size: ed.size, type: et, reload: 60, canFlee: ed.canFlee, speed: ed.speed, ai: 'sail', aiTimer: 200 + Math.random() * 300, wanderA: ang() });
+        }
     }
     // Batallas entre barcos: poco frecuentes para mantener el mar abierto respirable
     if (--skirmishCD <= 0) {
@@ -2200,16 +2250,72 @@ function updateCombatMusic() {
     else playDayNightMusic();
 }
 // Disparo en mar abierto: misma mecánica de cañones por costado/proa/popa que en la arena
+// Offsets a lo largo del casco para un abanico de n balas (segun los cañones del sprite)
+function broadsideOffsets(n, S) {
+    if (n <= 1) return [0];
+    const span = 0.6 * S;
+    const arr = [];
+    for (let i = 0; i < n; i++) arr.push(-span / 2 + span * i / (n - 1));
+    return arr;
+}
+// Patron de disparo por tipo de barco enemigo.
+// spawn(off, sp, px, py, visual): crea un proyectil con angulo off, velocidad sp,
+//   desde (px,py); visual=true es solo decorativo (sin daño). Devuelve true si disparo.
+function fireEnemyPattern(ship, side, fwd, spawn) {
+    const t = ship.type, S = ship.size || 25;
+    const fx = Math.sin(ship.angle), fy = -Math.cos(ship.angle); // adelante (proa)
+    const rx = Math.cos(ship.angle), ry = Math.sin(ship.angle); // derecha
+    const at = (along, lat) => ({ x: ship.x + fx * along + rx * lat, y: ship.y + fy * along + ry * lat });
+    let shot = false;
+    const front = () => { const p = at(S * 0.45, 0); spawn(0, 7, p.x, p.y, false); shot = true; };
+    const rear = () => { const p = at(-S * 0.45, 0); spawn(Math.PI, 7, p.x, p.y, false); shot = true; };
+    // Abanico lateral: n balas desde los cañones del casco; la central hace daño, las demas solo visual
+    const broadside = (dir, n) => {
+        const offs = broadsideOffsets(n, S);
+        const mid = Math.floor((n - 1) / 2);
+        offs.forEach((o, i) => {
+            const p = at(o, dir * S * 0.22);
+            spawn(dir * 1.57, 6.5, p.x, p.y, i !== mid);
+        });
+        shot = true;
+    };
+    const sideShot = (dir) => { const p = at(0, dir * S * 0.22); spawn(dir * 1.57, 6.5, p.x, p.y, false); shot = true; };
+    if (t === 'carabela') return false; // no ataca
+    if (t === 'balandra') { if (fwd > 50) front(); else if (fwd < -50) rear(); return shot; }
+    if (t === 'canonero') { if (fwd > 50) front(); return shot; }
+    if (t === 'corbeta') { if (side > 50) broadside(1, 5); else if (side < -50) broadside(-1, 5); return shot; }
+    if (t === 'bergantin') { if (side > 50) broadside(1, 3); else if (side < -50) broadside(-1, 3); return shot; }
+    if (t === 'goleta') {
+        if (side > 50) sideShot(1); else if (side < -50) sideShot(-1);
+        if (fwd > 50) { // dos de proa en diagonal, una a cada lado
+            const p1 = at(S * 0.42, S * 0.08), p2 = at(S * 0.42, -S * 0.08);
+            spawn(0.5, 7, p1.x, p1.y, false); spawn(-0.5, 7, p2.x, p2.y, false); shot = true;
+        }
+        return shot;
+    }
+    if (t === 'galeon') {
+        if (fwd > 50) front(); else if (fwd < -50) rear();
+        if (side > 50) broadside(1, 5); else if (side < -50) broadside(-1, 5);
+        return shot;
+    }
+    if (t === 'fragata') {
+        if (fwd > 50) front(); else if (fwd < -50) rear();
+        if (side > 50) broadside(1, 6); else if (side < -50) broadside(-1, 6);
+        return shot;
+    }
+    // Barcos viejos: mismo comportamiento de siempre
+    if (shipCat(t) === 'big' || t === 'hunter' || t === 'ghost') { if (fwd > 50) front(); else if (fwd < -50) rear(); }
+    if (side > 50) sideShot(1); else if (side < -50) sideShot(-1);
+    return shot;
+}
 function combatFireAtPlayer(e) {
     if (!(e.ai === 'approach' || (e.ai === 'skirmish' && e.threeWay))) return;
     const dToP = dist(e.x, e.y, player.gX, player.gY);
     if (e.reload-- <= 0 && dToP < 400) {
         const dx = player.gX - e.x, dy = player.gY - e.y;
         const side = dx * Math.cos(e.angle) + dy * Math.sin(e.angle), fwd = dx * Math.sin(e.angle) - dy * Math.cos(e.angle);
-        let shot = false;
-        const sh = (off, sp) => { const a = e.angle + off; projectiles.push({ x: e.x, y: e.y, vx: Math.sin(a) * sp, vy: -Math.cos(a) * sp, life: 60, hostile: true, damage: 10 }); shot = true; };
-        if (shipCat(e.type) === 'big') { if (fwd > 50) sh(0, 7); else if (fwd < -50) sh(Math.PI, 7); }
-        if (side > 50) sh(1.57, 6.5); else if (side < -50) sh(-1.57, 6.5);
+        const spawn = (off, sp, px, py, visual) => { const a = e.angle + off; projectiles.push({ x: px, y: py, vx: Math.sin(a) * sp, vy: -Math.cos(a) * sp, life: 60, hostile: true, damage: 10, visual: visual || undefined }); };
+        const shot = fireEnemyPattern(e, side, fwd, spawn);
         if (shot) { e.reload = 60 + Math.random() * 40; if (dToP < 1500) sfx('cannon'); }
     }
 }
@@ -3707,10 +3813,8 @@ function update() {
         if (b.type !== 'kraken' && b.reload-- <= 0 && dToP < 400) {
             const dx = player.gX - b.x, dy = player.gY - b.y;
             const side = dx * Math.cos(b.angle) + dy * Math.sin(b.angle), fwd = dx * Math.sin(b.angle) - dy * Math.cos(b.angle);
-            let shot = false;
-            const sh = (off, sp) => { const a = b.angle + off; projectiles.push({ x: b.x, y: b.y, vx: Math.sin(a) * sp, vy: -Math.cos(a) * sp, life: 60, hostile: true, damage: b.buffed ? 20 : 10 }); shot = true; };
-            if (bCat === 'big' || b.type === 'hunter' || b.type === 'ghost') { if (fwd > 50) sh(0, 7); else if (fwd < -50) sh(Math.PI, 7); }
-            if (side > 50) sh(1.57, 6.5); else if (side < -50) sh(-1.57, 6.5);
+            const spawn = (off, sp, px, py, visual) => { const a = b.angle + off; projectiles.push({ x: px, y: py, vx: Math.sin(a) * sp, vy: -Math.cos(a) * sp, life: 60, hostile: true, damage: b.buffed ? 20 : 10, visual: visual || undefined }); };
+            const shot = fireEnemyPattern(b, side, fwd, spawn);
             if (shot) { b.reload = 60 + Math.random() * 40; sfx('cannon'); }
         }
         }
@@ -3721,7 +3825,7 @@ function update() {
         if (p.hostile && (gameState === STATE.BATTLE || gameState === STATE.ROAMING)) {
             for (const fs of fleetShips) {
                 if (fs.hp > 0 && dist(p.x, p.y, fs.x, fs.y) < 20) {
-                    fs.hp -= Math.max(1, p.damage); p.life = 0;
+                    if (!p.visual) fs.hp -= Math.max(1, p.damage); p.life = 0;
                     spawnExplosion(p.x, p.y, '#7f8c8d'); sfx('hit');
                     if (fs.hp <= 0) { spawnExplosion(fs.x, fs.y, '#e74c3c'); showMsg('💥 ¡Un barco de tu flota se hundió!', '#e74c3c'); }
                     break;
@@ -3729,7 +3833,7 @@ function update() {
             }
         }
         if (p.hostile && (gameState === STATE.BATTLE || gameState === STATE.ROAMING) && dist(p.x, p.y, player.gX, player.gY) < 18) {
-            player.hp -= Math.max(1, p.damage - player.upgrades.hull); p.life = 0;
+            if (!p.visual) player.hp -= Math.max(1, p.damage - player.upgrades.hull); p.life = 0;
             spawnExplosion(p.x, p.y, '#7f8c8d'); vibrate(200); sfx('hit');
             if (player.hp <= 0) {
                 if (gameState === STATE.BATTLE) triggerSinking(false);
