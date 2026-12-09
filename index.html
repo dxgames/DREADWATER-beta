@@ -89,7 +89,7 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
 #first-mate{position:absolute;top:84px;left:10px;max-width:60%;display:flex;align-items:center;gap:7px;background:rgba(0,0,0,.88);border:2px solid #f1c40f;border-radius:12px;padding:5px 10px 5px 5px;z-index:70;pointer-events:none;transform:translateX(110vw);opacity:0;transition:transform .4s ease,opacity .4s ease}
 #achievements-screen{display:none;z-index:160}
 #achievements-screen.visible{display:flex;align-items:center;justify-content:center}
-.achievements-content{background:rgba(15,25,35,.97);border:2px solid #f1c40f;border-radius:14px;padding:18px 20px;width:min(92vw,480px);max-height:84vh;overflow-y:auto;text-align:center}
+.achievements-content{background:rgba(15,25,35,.97);border:2px solid #f1c40f;border-radius:14px;padding:18px 20px;width:min(92vw,480px);max-height:84vh;overflow-y:auto;text-align:center;color:#fff}
 #achievements-list{text-align:left;display:flex;flex-direction:column;gap:8px}
 .ach-item{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.06);border:1px solid #555;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.4}
 .ach-item.unlocked{border-color:#f1c40f;background:rgba(241,196,15,.08)}
@@ -862,8 +862,10 @@ function updateFleetShips() {
             if (fs.reload-- <= 0 && dPort < 460) {
                 const a = Math.atan2(pb.x - fs.x, -(pb.y - fs.y));
                 const px = Math.cos(a), py = Math.sin(a); // perpendicular a la direccion
-                broadsideOffsets(4, 50).forEach((o, i) => {
-                    const isReal = i === Math.floor((4 - 1) / 2);
+                const daP = Math.abs(((a - fs.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI); // 0 = adelante, PI = atras, PI/2 = lado
+                const nBallsP = (daP > 1.0 && daP < 2.0) ? 4 : 1; // 4 solo para los lados; proa/popa solo 1
+                broadsideOffsets(nBallsP, 50).forEach((o, i) => {
+                    const isReal = i === Math.floor((nBallsP - 1) / 2);
                     projectiles.push({ x: fs.x + px * o, y: fs.y + py * o, vx: Math.sin(a) * 7, vy: -Math.cos(a) * 7, life: 60, hostile: false, npc: true, target: isReal ? target : undefined, visual: !isReal || undefined });
                 });
                 fs.reload = 80 + Math.random() * 40; sfx('cannon');
@@ -891,8 +893,10 @@ function updateFleetShips() {
         if (target && fs.reload-- <= 0 && d < 450) {
             const a = Math.atan2(tx - fs.x, -(ty - fs.y));
             const px = Math.cos(a), py = Math.sin(a); // perpendicular a la direccion
-            broadsideOffsets(4, 50).forEach((o, i) => {
-                const isReal = i === Math.floor((4 - 1) / 2);
+            const daF = Math.abs(((a - fs.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI); // 0 = adelante, PI = atras, PI/2 = lado
+            const nBallsF = (daF > 1.0 && daF < 2.0) ? 4 : 1; // 4 solo para los lados; proa/popa solo 1
+            broadsideOffsets(nBallsF, 50).forEach((o, i) => {
+                const isReal = i === Math.floor((nBallsF - 1) / 2);
                 projectiles.push({ x: fs.x + px * o, y: fs.y + py * o, vx: Math.sin(a) * 7, vy: -Math.cos(a) * 7, life: 60, hostile: false, npc: true, target: isReal ? target : undefined, visual: !isReal || undefined });
             });
             fs.reload = 80 + Math.random() * 40; sfx('cannon');
@@ -4450,8 +4454,9 @@ function fire(off) {
     const rx = Math.cos(player.angle), ry = Math.sin(player.angle); // derecha
     const dx = Math.sin(a), dy = -Math.cos(a); // direccion de disparo
     const isSide = Math.abs(off) > 1.0 && Math.abs(off) < 2.0; // +-1.57
-    const offs = broadsideOffsets(4, pSize);
-    const mid = Math.floor((4 - 1) / 2);
+    const nBalls = isSide ? 4 : 1; // 4 solo para los lados; proa/popa solo 1
+    const offs = broadsideOffsets(nBalls, pSize);
+    const mid = Math.floor((nBalls - 1) / 2);
     offs.forEach((o, i) => {
         let px, py;
         if (isSide) { // lateral: a lo largo del casco, un poco hacia el lado
