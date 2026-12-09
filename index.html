@@ -61,6 +61,8 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
 .btn-fire.reloading{opacity:.4;filter:grayscale(.7)}
 #btn-anchor{background:rgba(41,128,185,.6)}
 #btn-anchor.sailing{background:rgba(46,204,113,.6);border-color:#2ecc71}
+#btn-cannons{background:rgba(0,0,0,.4);opacity:.78;padding:8px;box-sizing:border-box}
+#btn-cannons.active{background:rgba(46,204,113,.55);border-color:#2ecc71;opacity:1;box-shadow:0 0 10px rgba(46,204,113,.55)}
 #btn-steal-cargo{display:none;background:rgba(192,57,43,.92);color:#f1c40f;border:2px solid #f1c40f;border-radius:8px;padding:7px 11px;font-family:'Courier New',monospace;font-weight:bold;font-size:12px;box-shadow:0 3px 0 #000;text-transform:uppercase;cursor:pointer;touch-action:none;white-space:nowrap}
 #btn-steal-cargo:active{transform:translateY(2px);box-shadow:none}
 .ui-ico{width:18px;height:18px;object-fit:contain;image-rendering:pixelated;vertical-align:middle;flex-shrink:0}
@@ -329,13 +331,16 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
             <div class="btn" id="btn-right"><img src="images/UI/boton-direccional.png" class="ui-ctrl-ico rot-r" alt="➡️" onerror="this.replaceWith('➡️')"></div>
         </div>
     </div>
-    <div class="fire-controls" id="fire-controls">
-        <div class="btn btn-fire" id="btn-shoot-f" style="visibility:hidden"><img src="images/UI/disparar-proa.png" class="ui-ctrl-ico fire-f" alt="⬆️💣" onerror="this.replaceWith('⬆️💣')"></div>
-        <div style="display:flex;gap:10px">
-            <div class="btn btn-fire" id="btn-shoot-l"><img src="images/UI/disparar.png" class="ui-ctrl-ico fire-l" alt="⬅️💣" onerror="this.replaceWith('⬅️💣')"></div>
-            <div class="btn btn-fire" id="btn-shoot-r"><img src="images/UI/disparar.png" class="ui-ctrl-ico" alt="💣➡️" onerror="this.replaceWith('💣➡️')"></div>
+    <div style="display:flex;align-items:flex-end;gap:12px;pointer-events:auto">
+        <div class="fire-controls" id="fire-controls">
+            <div class="btn btn-fire" id="btn-shoot-f" style="visibility:hidden"><img src="images/UI/disparar-proa.png" class="ui-ctrl-ico fire-f" alt="⬆️💣" onerror="this.replaceWith('⬆️💣')"></div>
+            <div style="display:flex;gap:10px">
+                <div class="btn btn-fire" id="btn-shoot-l"><img src="images/UI/disparar.png" class="ui-ctrl-ico fire-l" alt="⬅️💣" onerror="this.replaceWith('⬅️💣')"></div>
+                <div class="btn btn-fire" id="btn-shoot-r"><img src="images/UI/disparar.png" class="ui-ctrl-ico" alt="💣➡️" onerror="this.replaceWith('💣➡️')"></div>
+            </div>
+            <div class="btn btn-fire" id="btn-shoot-b" style="visibility:hidden"><img src="images/UI/disparar-proa.png" class="ui-ctrl-ico fire-b" alt="⬇️💣" onerror="this.replaceWith('⬇️💣')"></div>
         </div>
-        <div class="btn btn-fire" id="btn-shoot-b" style="visibility:hidden"><img src="images/UI/disparar-proa.png" class="ui-ctrl-ico fire-b" alt="⬇️💣" onerror="this.replaceWith('⬇️💣')"></div>
+        <div class="btn" id="btn-cannons" title="Activar/Desactivar cañones"><img src="images/UI/canon.png" class="ui-ctrl-ico" alt="💣" onerror="this.replaceWith('💣')"></div>
     </div>
 </div>
 
@@ -1175,9 +1180,21 @@ const $ = id => document.getElementById(id);
 const ui = {
     mainMenu: $('main-menu'), settingsMenu: $('settings-menu'), aboutMenu: $('about-menu'), howtoMenu: $('howto-menu'), mapScreen: $('map-screen'),
     actionBtn: $('action-btn'), repairKitBtn: $('repair-kit-btn'), portScreen: $('port-screen'), controls: $('game-controls'), fireControls: $('fire-controls'),
-    btnShootL: $('btn-shoot-l'), btnShootR: $('btn-shoot-r'), btnShootF: $('btn-shoot-f'), btnShootB: $('btn-shoot-b'),
+    btnShootL: $('btn-shoot-l'), btnShootR: $('btn-shoot-r'), btnShootF: $('btn-shoot-f'), btnShootB: $('btn-shoot-b'), btnCannons: $('btn-cannons'),
     anchorBtn: $('btn-anchor'), resultScreen: $('result-screen'), portContent: $('port-content'), portTitle: $('port-title')
 };
+let cannonsActive = false, wasInCombat = false;
+function setCannonsActive(val) {
+    cannonsActive = !!val;
+    if (ui.btnCannons) ui.btnCannons.classList.toggle('active', cannonsActive);
+    if (gameState === STATE.ROAMING || gameState === STATE.BATTLE) {
+        ui.btnShootF.style.visibility = player.upgrades.frontCannon ? 'visible' : 'hidden';
+        ui.btnShootB.style.visibility = player.upgrades.rearCannon ? 'visible' : 'hidden';
+        ui.fireControls.style.display = cannonsActive ? 'flex' : 'none';
+    } else {
+        ui.fireControls.style.display = 'none';
+    }
+}
 const fireBtns = [ui.btnShootL, ui.btnShootR, ui.btnShootF, ui.btnShootB];
 ui.actionBtn.onclick = () => { if (currentAction) currentAction(); };
 ui.repairKitBtn.onclick = () => useRepairKit();
@@ -1660,15 +1677,15 @@ function setDestinationFromScreen(clientX, clientY) {
     mapDrag.lastTapAt = Date.now();
     setDestination(wx, wy, label);
 }
-function openMap() { pauseGame(); gameState = STATE.MAP; ui.controls.style.display = 'none'; ui.actionBtn.style.display = 'none'; ui.mapScreen.classList.add('visible'); mapCam = { x: 0, y: 0, zoom: 1 }; updateDestBtn(); drawFullMap(); }
-function closeMap() { ui.mapScreen.classList.remove('visible'); ui.controls.style.display = 'flex'; gameState = STATE.ROAMING; resumeGame(); }
+function openMap() { pauseGame(); gameState = STATE.MAP; ui.controls.style.display = 'none'; ui.fireControls.style.display = 'none'; ui.actionBtn.style.display = 'none'; ui.mapScreen.classList.add('visible'); mapCam = { x: 0, y: 0, zoom: 1 }; updateDestBtn(); drawFullMap(); }
+function closeMap() { ui.mapScreen.classList.remove('visible'); ui.controls.style.display = 'flex'; gameState = STATE.ROAMING; setCannonsActive(cannonsActive); resumeGame(); }
 function goToMainMenu() {
     paused = false; resolving = false;
     enemies = []; rocks = []; islands = []; projectiles = []; wakeParticles = []; explosions = []; roamingSinkingShips = [];
     sinkingEnemy = null; battleEnemy = null; storm = null; bounty = null; ultratumba = false; ultratumbaTimer = 0;
     player.speed = 0; player.bounceX = 0; player.bounceY = 0; player.isSailing = false; ui.anchorBtn.classList.remove('sailing');
     resetKeys();
-    ui.mapScreen.classList.remove('visible'); ui.controls.style.display = 'none'; ui.actionBtn.style.display = 'none'; ui.fireControls.style.display = 'none';
+    ui.mapScreen.classList.remove('visible'); ui.controls.style.display = 'none'; ui.actionBtn.style.display = 'none'; setCannonsActive(false); wasInCombat = false;
     if (typeof closeDiceOverlay === 'function') closeDiceOverlay();
     if (typeof closeCaptainOverlay === 'function') closeCaptainOverlay(true);
     gameState = STATE.MENU; exitLandscape(); showMain();
@@ -1747,14 +1764,15 @@ function drawFullMap() {
     ports.forEach(p => {
         const mx = cx + p.x * scale, my = cy + p.y * scale, key = PORT_SPR[p.type] || 'portMed';
         drawMapSprite(mapCtx, key, mx, my, 22 / z, 0, false);
-        mapCtx.fillStyle = "#bdc3c7"; mapCtx.font = `${10 / z}px monospace`; mapCtx.textAlign = "center"; mapCtx.fillText(p.name, mx, my - 15 / z);
-        if (conqueredPorts[p.name]) {
-            const blink = reconquest[p.name] ? (Math.sin(gameTime * 4) > 0 ? 1 : 0.25) : 1;
-            mapCtx.save(); mapCtx.globalAlpha = blink;
-            mapCtx.font = `${16 / z}px Arial`; mapCtx.textAlign = "center";
-            mapCtx.fillText(reconquest[p.name] ? '⚠️🏴‍☠️' : '🏴‍☠️', mx, my + 26 / z);
-            mapCtx.restore();
-        }
+        const isConq = !!conqueredPorts[p.name];
+        const label = isConq ? `🏴‍☠️ ${p.name} 🏴‍☠️` : p.name;
+        mapCtx.save();
+        if (isConq && reconquest[p.name]) mapCtx.globalAlpha = Math.sin(gameTime * 4) > 0 ? 1 : 0.35;
+        mapCtx.fillStyle = isConq ? "#f1c40f" : "#bdc3c7";
+        mapCtx.font = `${10 / z}px monospace`;
+        mapCtx.textAlign = "center";
+        mapCtx.fillText(label, mx, my - 15 / z);
+        mapCtx.restore();
     });
     islands.forEach(i => drawMapSprite(mapCtx, 'island', cx + i.x * scale, cy + i.y * scale, 23 / z));
     treasureSites.forEach(t => {
@@ -1775,6 +1793,13 @@ function drawFullMap() {
         if (e.type === 'kraken') drawMapSprite(mapCtx, 'krakenHead', mx, my, 34 / z);
         else drawMapSprite(mapCtx, SPR[e.type] || 'shipSmall', mx, my, 19 / z, e.angle || 0, true, e.type === 'ghost' ? 0.8 : 1);
         if (e.huntTarget) { mapCtx.strokeStyle = 'red'; mapCtx.lineWidth = 2 / z; mapCtx.beginPath(); mapCtx.arc(mx, my, 12 / z, 0, Math.PI * 2); mapCtx.stroke(); }
+    });
+    fleetShips.forEach(fs => {
+        if (fs.hp <= 0) return;
+        const mx = cx + fs.x * scale, my = cy + fs.y * scale;
+        drawMapSprite(mapCtx, fleetSpriteKey(fs.skinId), mx, my, 19 / z, fs.angle || 0, true, 1);
+        mapCtx.strokeStyle = '#2ecc71'; mapCtx.lineWidth = 2 / z;
+        mapCtx.beginPath(); mapCtx.arc(mx, my, 12 / z, 0, Math.PI * 2); mapCtx.stroke();
     });
     if (rumorMark) { const mx = cx + rumorMark.x * scale, my = cy + rumorMark.y * scale; mapCtx.fillStyle = "red"; mapCtx.font = `bold ${16 / z}px Arial`; mapCtx.textAlign = "center"; mapCtx.fillText("X", mx, my + 5 / z); }
     if (destination) {
@@ -2051,7 +2076,7 @@ function startBattle(e) {
     projectiles = []; sinkingEnemy = null;
     battleEnemy = { ...e, x: 100000, y: 99600, angle: Math.PI, reload: 60, bai: (shipCat(e.type) === 'small' && shipDef(e.type).canFlee !== false) ? 'flee' : 'fight', baiTimer: 300, orbitDir: Math.random() < 0.5 ? 1 : -1, bounceX: 0, bounceY: 0 };
     fleetShips = fleet.filter(f => f.order === 'follow').map((f, i) => spawnFleetShip(f, 100000 + Math.cos(i * 2.1) * 200, 100000 + Math.sin(i * 2.1) * 200));
-    enemies = [battleEnemy]; ui.fireControls.style.display = 'flex'; showMsg("¡A LAS ARMAS!", "#e74c3c");
+    enemies = [battleEnemy]; setCannonsActive(true); showMsg("¡A LAS ARMAS!", "#e74c3c");
     ui.btnShootF.style.visibility = player.upgrades.frontCannon ? 'visible' : 'hidden';
     ui.btnShootB.style.visibility = player.upgrades.rearCannon ? 'visible' : 'hidden';
     let track = 'battleSmall';
@@ -2067,7 +2092,7 @@ function triggerSinking(win) {
     if (resolving) return;
     resolving = true;
     if (!win) { playerDefeat(); return; }
-    gameState = STATE.SINKING; ui.fireControls.style.display = 'none'; projectiles = [];
+    gameState = STATE.SINKING; setCannonsActive(false); projectiles = [];
     sinkingEnemy = { ...battleEnemy, alpha: 1, scale: 1 };
     spawnExplosion(sinkingEnemy.x, sinkingEnemy.y, '#e74c3c'); sfx('sink');
     let gold, rum, maps = 0, msg = "¡VICTORIA!";
@@ -2108,7 +2133,7 @@ function playerDefeat() {
 }
 
 function endBattle(win, escaped, whoEscaped, gold = 0, rum = 0, maps = 0, winMsg = "", returnPort = null) {
-    gameState = STATE.PORT; ui.controls.style.display = 'none'; ui.fireControls.style.display = 'none';
+    gameState = STATE.PORT; ui.controls.style.display = 'none'; setCannonsActive(false); wasInCombat = false;
     ui.resultScreen.classList.add('visible'); playMusic(null);
     if (lastBattleType === 'ghost') ghostCD = CFG.cooldown;      // enfriamiento de 5 min
     if (lastBattleType === 'hunter') hunterCD = CFG.cooldown;
@@ -2185,7 +2210,7 @@ function startPortBattle(port, mode) {
     portBattle = { port, mode, hp: st.hp, maxHp: st.hp, size: port.type, mortarTimer: 0, x: 100000, y: 99400 };
     fleetShips = fleet.map((f, i) => spawnFleetShip(f, 100000 + Math.cos(i * 2.1) * 200, 100000 + Math.sin(i * 2.1) * 200));
     ui.controls.style.display = 'flex';
-    ui.fireControls.style.display = 'flex';
+    setCannonsActive(true);
     ui.btnShootF.style.visibility = player.upgrades.frontCannon ? 'visible' : 'hidden';
     ui.btnShootB.style.visibility = player.upgrades.rearCannon ? 'visible' : 'hidden';
     playMusic(port.type === 'big' ? 'battleBig' : port.type === 'med' ? 'battleMed' : 'battleSmall');
@@ -2196,7 +2221,7 @@ function endPortBattle(win) {
     if (!portBattle || resolving) return;
     resolving = true;
     const pb = portBattle; portBattle = null;
-    ui.fireControls.style.display = 'none';
+    setCannonsActive(false);
     const size = pb.size;
     if (!win) { playerDefeat(); return; }
     // Recompensas segun tamano
@@ -2377,7 +2402,7 @@ function startKrakenBattle() {
         tentacles, grabStage: 0, resurrect: 0, orbitDir: 1, bounceX: 0, bounceY: 0
     };
     enemies = [battleEnemy];
-    ui.fireControls.style.display = 'flex';
+    setCannonsActive(true);
     ui.btnShootF.style.visibility = player.upgrades.frontCannon ? 'visible' : 'hidden';
     ui.btnShootB.style.visibility = player.upgrades.rearCannon ? 'visible' : 'hidden';
     showMsg("🐙 ¡EL KRAKEN HA DESPERTADO!", "#8e44ad");
@@ -2944,7 +2969,7 @@ function inspectWreck(w) {
 function enterPort(port) {
     if (!isPlayerStopped()) return;
     currentPort = port; gameState = STATE.PORT; player.speed = 0; player.isSailing = false; ui.anchorBtn.classList.remove('sailing');
-    ui.actionBtn.style.display = 'none'; currentAction = null; ui.controls.style.display = 'none'; ui.portScreen.classList.add('visible');
+    ui.actionBtn.style.display = 'none'; currentAction = null; ui.controls.style.display = 'none'; setCannonsActive(false); wasInCombat = false; ui.portScreen.classList.add('visible');
     ui.portTitle.innerText = port.name;
     offeredMissions = [];
     if (destination && dist(port.x, port.y, destination.x, destination.y) < 400) { destination = null; updateDestBtn(); }
@@ -3234,11 +3259,15 @@ function update() {
                 }
                 if (!sk.some(e => e.threeWay && dist(e.x, e.y, player.gX, player.gY) < 800)) sk.forEach(e => { e.threeWay = false; });
             }
-            if (inOpenSeaFight()) {
+            const inFight = inOpenSeaFight();
+            if (inFight && !wasInCombat) setCannonsActive(true);
+            else if (!inFight && wasInCombat) setCannonsActive(false);
+            wasInCombat = inFight;
+            if (cannonsActive) {
                 ui.btnShootF.style.visibility = player.upgrades.frontCannon ? 'visible' : 'hidden';
                 ui.btnShootB.style.visibility = player.upgrades.rearCannon ? 'visible' : 'hidden';
             }
-            ui.fireControls.style.display = inOpenSeaFight() ? 'flex' : 'none';
+            ui.fireControls.style.display = cannonsActive ? 'flex' : 'none';
         }
         enemies.forEach(e => {
             if (e.ramCD > 0) e.ramCD--;
@@ -3594,7 +3623,7 @@ function update() {
     });
     projectiles = projectiles.filter(p => p.life > 0);
 
-    const rl = player.reloadTimer > 0 && (gameState === STATE.BATTLE || inOpenSeaFight());
+    const rl = player.reloadTimer > 0 && cannonsActive && (gameState === STATE.BATTLE || gameState === STATE.ROAMING);
     if (rl !== lastReloading) { lastReloading = rl; fireBtns.forEach(b => b.classList.toggle('reloading', rl)); }
     if (gameState === STATE.ROAMING) updateCombatMusic(); // música de combate en mar abierto
 }
@@ -3650,7 +3679,24 @@ function draw() {
         const dx = (w.x + sway - player.gX % W + W) % W, dy = (w.y - player.gY % H + H) % H;
         ctx.fillStyle = "rgba(255,255,255,0.15)"; ctx.fillRect(dx, dy, 4, 2);
     });
-    ports.forEach(port => { const p = getScr(port.x, port.y), k = PORT_SPR[port.type] || 'portMed'; if (vis(p, 200)) drawSprite(k, p.x, p.y, port.radius * 2.6, 0, 1, true, FB[k]); });
+    ports.forEach(port => {
+        const p = getScr(port.x, port.y), k = PORT_SPR[port.type] || 'portMed';
+        if (vis(p, 240)) {
+            drawSprite(k, p.x, p.y, port.radius * 2.6, 0, 1, true, FB[k]);
+            if (conqueredPorts[port.name]) {
+                ctx.save();
+                if (reconquest[port.name]) ctx.globalAlpha = Math.sin(gameTime * 4) > 0 ? 1 : 0.25;
+                ctx.font = "28px Arial";
+                ctx.textAlign = "center";
+                ctx.strokeStyle = "rgba(0,0,0,0.85)";
+                ctx.lineWidth = 4;
+                const fy = p.y - port.radius * 1.15;
+                ctx.strokeText("🏴‍☠️", p.x, fy);
+                ctx.fillText("🏴‍☠️", p.x, fy);
+                ctx.restore();
+            }
+        }
+    });
     islands.forEach(i => { const p = getScr(i.x, i.y); if (vis(p, 200)) drawSprite('island', p.x, p.y, i.radius * 2.6, 0, 1, true, FB.island); });
     treasureSites.forEach(t => { const p = getScr(t.x, t.y); if (vis(p, 200)) drawSprite('island', p.x, p.y, t.radius * 2.6, 0, 1, true, FB.island); });
     wrecks.forEach(w => { const p = getScr(w.x, w.y); if (vis(p, 200)) { const sc = w.scale ?? 1, al = w.alpha ?? 1; drawSprite('wreck', p.x, p.y, 90 * sc, w.angle, al, true, FB.wreck); if (w.state === 'uninspected') { ctx.font = "16px Arial"; ctx.textAlign = "center"; ctx.fillText("💀", p.x, p.y - 48); } } });
@@ -3827,7 +3873,22 @@ function draw() {
             if (Math.hypot(dx, dy) < mid - 12) { ctx.fillStyle = 'white'; ctx.font = '10px Arial'; ctx.fillText('⛈️', mid + dx - 5, mid + dy + 4); }
         }
         const inMap = (dx, dy) => Math.hypot(dx, dy) < mid - 12;
-        ports.forEach(p => { const dx = (p.x - player.gX) * scale, dy = (p.y - player.gY) * scale; if (inMap(dx, dy)) { const key = PORT_SPR[p.type] || 'portMed'; drawMapSprite(ctx, key, mid + dx, mid + dy, 15); ctx.fillStyle = "black"; ctx.font = "italic bold 8px serif"; ctx.textAlign = "center"; ctx.fillText(p.name, mid + dx, mid + dy - 10); if (conqueredPorts[p.name]) { ctx.save(); if (reconquest[p.name]) ctx.globalAlpha = Math.sin(gameTime * 4) > 0 ? 1 : 0.25; ctx.font = '12px Arial'; ctx.fillText('🏴‍☠️', mid + dx, mid + dy + 22); ctx.restore(); } } });
+        ports.forEach(p => {
+            const dx = (p.x - player.gX) * scale, dy = (p.y - player.gY) * scale;
+            if (inMap(dx, dy)) {
+                const key = PORT_SPR[p.type] || 'portMed';
+                drawMapSprite(ctx, key, mid + dx, mid + dy, 15);
+                const isConq = !!conqueredPorts[p.name];
+                const label = isConq ? `🏴‍☠️ ${p.name} 🏴‍☠️` : p.name;
+                ctx.save();
+                if (isConq && reconquest[p.name]) ctx.globalAlpha = Math.sin(gameTime * 4) > 0 ? 1 : 0.35;
+                ctx.fillStyle = "black";
+                ctx.font = "italic bold 8px serif";
+                ctx.textAlign = "center";
+                ctx.fillText(label, mid + dx, mid + dy - 10);
+                ctx.restore();
+            }
+        });
         treasureSites.forEach(t => {
             const dx = (t.x - player.gX) * scale, dy = (t.y - player.gY) * scale;
             if (!inMap(dx, dy)) return;
@@ -3864,6 +3925,14 @@ function draw() {
             else drawMapSprite(ctx, SPR[e.type] || 'shipSmall', mid + dx, mid + dy, 16, e.angle || 0, true, e.type === 'ghost' && (Math.floor(gameTime * 10) % 2 !== 0) ? 0.3 : 1);
             if (e.huntTarget) { ctx.strokeStyle = 'red'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(mid + dx, mid + dy, 12, 0, Math.PI * 2); ctx.stroke(); ctx.font = '10px Arial'; ctx.fillText('🎯', mid + dx - 5, mid + dy - 14); }
         });
+        fleetShips.forEach(fs => {
+            if (fs.hp <= 0) return;
+            const dx = (fs.x - player.gX) * scale, dy = (fs.y - player.gY) * scale;
+            if (!inMap(dx, dy)) return;
+            drawMapSprite(ctx, fleetSpriteKey(fs.skinId), mid + dx, mid + dy, 16, fs.angle || 0, true, 1);
+            ctx.strokeStyle = '#2ecc71'; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.arc(mid + dx, mid + dy, 10, 0, Math.PI * 2); ctx.stroke();
+        });
         drawTriangle(ctx, mid, mid, 6, player.angle);
         ctx.restore();
         // Borde redondo del minimapa
@@ -3872,6 +3941,29 @@ function draw() {
         ctx.restore();
         ctx.font = "bold 10px sans-serif"; ctx.textAlign = "center"; ctx.strokeStyle = "black"; ctx.lineWidth = 3; ctx.fillStyle = "white";
         ctx.strokeText("⏸ toca = pausa", W - msv - m + msv / 2, m + msv + 12); ctx.fillText("⏸ toca = pausa", W - msv - m + msv / 2, m + msv + 12);
+    }
+    // Barcos de la flota: flecha verde por barco indicando su posición y dirección (como la de los objetivos)
+    if (gameState === STATE.ROAMING || gameState === STATE.BATTLE) {
+        fleetShips.forEach(fs => {
+            if (fs.hp <= 0) return;
+            const dp = getScr(fs.x, fs.y);
+            if (dp.x >= 35 && dp.x <= W - 35 && dp.y >= 35 && dp.y <= H - 35) return;
+            const dF = dist(player.gX, player.gY, fs.x, fs.y);
+            const dx = dp.x - cx, dy = dp.y - cy;
+            const tx = Math.min((W / 2 - 80) / Math.max(1, Math.abs(dx)), (H / 2 - 80) / Math.max(1, Math.abs(dy)));
+            let ax = cx + dx * tx, ay = cy + dy * tx;
+            if (ax > W - (150 * MINIMAP_SCALE + 25) && ay < 150 * MINIMAP_SCALE + 40) ax = W - (150 * MINIMAP_SCALE + 35);
+            if (ay > H - 160) ay = H - 170;
+            const aa = Math.atan2(dx, -dy);
+            ctx.save(); ctx.translate(ax, ay); ctx.rotate(aa);
+            ctx.fillStyle = "#2ecc71"; ctx.strokeStyle = "#000"; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(13, 12); ctx.lineTo(0, 6); ctx.lineTo(-13, 12); ctx.closePath();
+            ctx.fill(); ctx.stroke();
+            ctx.restore();
+            ctx.font = "bold 13px sans-serif"; ctx.textAlign = "center"; ctx.strokeStyle = "black"; ctx.lineWidth = 3; ctx.fillStyle = "#2ecc71";
+            const ty = ay > H - 110 ? ay - 24 : ay + 26;
+            ctx.strokeText(fmtDist(dF), ax, ty); ctx.fillText(fmtDist(dF), ax, ty);
+        });
     }
     // Destino: flecha en el borde de la pantalla + metros que faltan
     if (destination && gameState === STATE.ROAMING) {
@@ -3912,7 +4004,7 @@ function draw() {
 // === CONTROLES (pointer events: se pueden tocar varios botones a la vez) ===
 function resetKeys() { keys.Left = keys.Right = false; }
 function fire(off) {
-    if ((gameState !== STATE.BATTLE && !inOpenSeaFight()) || player.reloadTimer > 0 || resolving) return;
+    if ((gameState !== STATE.BATTLE && gameState !== STATE.ROAMING) || !cannonsActive || player.reloadTimer > 0 || resolving) return;
     if (player.ammo <= 0) { showMsg("💣 ¡SIN BALAS DE CAÑÓN! Compra en la Armería del puerto.", "#e74c3c"); sfx('hit'); return; }
     player.ammo--;
     const a = player.angle + off;
@@ -3934,6 +4026,7 @@ function fire(off) {
     tap(ui.btnShootR, () => fire(1.57));
     tap(ui.btnShootF, () => { if (player.upgrades.frontCannon) fire(0); });
     tap(ui.btnShootB, () => { if (player.upgrades.rearCannon) fire(Math.PI); });
+    if (ui.btnCannons) tap(ui.btnCannons, () => { setCannonsActive(!cannonsActive); showMsg(cannonsActive ? '💣 ¡CAÑONES ACTIVADOS!' : '🛡️ CAÑONES DESACTIVADOS', cannonsActive ? '#f1c40f' : '#bdc3c7'); });
     window.addEventListener('blur', resetKeys);
     document.addEventListener('contextmenu', e => e.preventDefault());
     // Primer toque: desbloquea audio y arranca la música del menú
