@@ -86,7 +86,7 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
 #msg-area{position:absolute;top:15%;width:100%;text-align:center;pointer-events:none;z-index:60}
 .pop-msg{font-size:24px;font-weight:bold;color:#fff;text-shadow:2px 2px 0 #000;animation:fadeUp 4.5s forwards;margin-bottom:5px}
 /* PRIMER OFICIAL: bocadillo negro a la izquierda, debajo del HUD */
-#first-mate{position:absolute;top:84px;left:10px;max-width:60%;display:flex;align-items:center;gap:7px;background:rgba(0,0,0,.88);border:2px solid #f1c40f;border-radius:12px;padding:5px 10px 5px 5px;z-index:70;pointer-events:none;transform:translateX(110vw);opacity:0;transition:transform .4s ease,opacity .4s ease}
+#first-mate{position:absolute;top:84px;left:10px;max-width:50%;display:flex;align-items:center;gap:5px;background:rgba(0,0,0,.88);border:2px solid #f1c40f;border-radius:10px;padding:4px 8px 4px 4px;z-index:70;pointer-events:none;transform:translateX(-130%);opacity:0;transition:transform .4s ease,opacity .4s ease}
 #achievements-screen{display:none;z-index:160}
 #achievements-screen.visible{display:flex;align-items:center;justify-content:center}
 .achievements-content{background:rgba(15,25,35,.97);border:2px solid #f1c40f;border-radius:14px;padding:18px 20px;width:min(92vw,480px);max-height:84vh;overflow-y:auto;text-align:center;color:#fff}
@@ -98,12 +98,12 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
 #legend-screen.visible{display:flex;align-items:center;justify-content:center}
 .legend-content{background:rgba(15,25,35,.97);border:2px solid #f1c40f;border-radius:14px;padding:18px 20px;width:min(92vw,480px);max-height:84vh;overflow-y:auto;text-align:center;color:#fff}
 .ach-icon{font-size:26px;min-width:32px;text-align:center}
-#achievement-toast{position:absolute;top:14px;left:50%;transform:translate(-50%,-80px);background:rgba(0,0,0,.92);border:2px solid #f1c40f;border-radius:12px;padding:10px 18px;z-index:180;pointer-events:none;font-size:15px;text-align:center;max-width:88vw;opacity:0;transition:transform .4s ease,opacity .4s ease;color:#fff}
+#achievement-toast{position:absolute;top:14px;left:50%;transform:translate(-50%,-80px);background:rgba(0,0,0,.92);border:2px solid #f1c40f;border-radius:10px;padding:7px 12px;z-index:180;pointer-events:none;font-size:13px;text-align:center;max-width:80vw;opacity:0;transition:transform .4s ease,opacity .4s ease;color:#fff}
 #achievement-toast.visible{transform:translate(-50%,0);opacity:1}
 #first-mate.visible{transform:translateX(0);opacity:1}
 #first-mate.leaving{transform:translateX(-130%);opacity:0}
-#first-mate img{width:44px;height:44px;border-radius:8px;object-fit:cover;flex-shrink:0}
-#first-mate-text{color:#fff;font-size:13px;font-weight:bold;text-shadow:1px 1px 0 #000;line-height:1.25}
+#first-mate img{width:36px;height:36px;border-radius:8px;object-fit:cover;flex-shrink:0}
+#first-mate-text{color:#fff;font-size:12px;font-weight:bold;text-shadow:1px 1px 0 #000;line-height:1.25}
 @keyframes fadeUp{0%{opacity:1;transform:translateY(0)}55%{opacity:1;transform:translateY(-18px)}100%{opacity:0;transform:translateY(-50px)}}
 .result-content{text-align:center;color:#fff}
 .btn-ui{background:#d35400;color:#fff;border:2px solid #fff;padding:15px 40px;font-size:18px;margin-top:20px;cursor:pointer;border-radius:5px;font-weight:bold}
@@ -1980,7 +1980,7 @@ function officerSay(text) {
     if (!el) return;
     $('first-mate-text').innerText = text;
     el.classList.remove('visible', 'leaving');
-    void el.offsetWidth; // forzar reflow: el bocadillo vuelve fuera de pantalla (derecha) antes de entrar deslizando
+    void el.offsetWidth; // forzar reflow: el bocadillo vuelve fuera de pantalla (izquierda) antes de entrar deslizando
     el.classList.add('visible');
     if (firstMateTimer) clearTimeout(firstMateTimer);
     if (firstMateHideTimer) clearTimeout(firstMateHideTimer);
@@ -1988,7 +1988,7 @@ function officerSay(text) {
         el.classList.remove('visible');
         el.classList.add('leaving'); // sale deslizando a la izquierda
         firstMateHideTimer = setTimeout(() => el.classList.remove('leaving'), 450);
-    }, 4500);
+    }, 2000);
 }
 let lastSightedSay = -999, lastFireSay = -999; // enfriamientos del oficial (gameTime)
 // ---------------- LOGROS ----------------
@@ -2054,7 +2054,7 @@ function displayNextAchToast() {
         el.classList.remove('visible');
         achToastQueue.shift();
         if (achToastQueue.length) setTimeout(displayNextAchToast, 450);
-    }, 4000);
+    }, 2000);
 }
 function unlockAchievement(a) {
     if (unlockedAchievements[a.id]) return;
