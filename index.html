@@ -639,16 +639,49 @@ function syncFleetShips(reset) {
     fleetShips = fleetShips.filter(fs => fleet.some(f => f.skinId === fs.skinId && f.order === 'follow'));
     if (reset) fleetShips.forEach(fs => { fs.hp = fs.maxHp; });
 }
+const PORT_BATTLE_HITBOX = 185; // radio de hitbox circular del puerto en ataque/conquista (cubre todo el sprite de 340px)
+const PORT_FLEET_NO_ENTRY = PORT_BATTLE_HITBOX + 38; // distancia minima del centro del barco de flota al centro del puerto (223px)
+function enforceFleetPortHitbox() {
+    if (gameState !== STATE.BATTLE || !portBattle) return;
+    const pb = portBattle, minR = PORT_FLEET_NO_ENTRY;
+    for (const fs of fleetShips) {
+        if (fs.hp <= 0) continue;
+        const d = dist(fs.x, fs.y, pb.x, pb.y);
+        if (d < minR) {
+            const a = d > 0.001 ? Math.atan2(fs.y - pb.y, fs.x - pb.x) : Math.random() * Math.PI * 2;
+            fs.x = pb.x + Math.cos(a) * minR;
+            fs.y = pb.y + Math.sin(a) * minR;
+        }
+    }
+}
+function steerAroundPort(x, y, tx, ty, pb, avoidR) {
+    // Si el segmento (x,y)->(tx,ty) cruza la hitbox circular del puerto, rodea por la tangente mas cercana
+    const dx = tx - x, dy = ty - y, len2 = dx * dx + dy * dy;
+    if (len2 < 1) return { x: tx, y: ty };
+    const t = Math.max(0, Math.min(1, ((pb.x - x) * dx + (pb.y - y) * dy) / len2));
+    const cx = x + t * dx, cy = y + t * dy;
+    if (dist(cx, cy, pb.x, pb.y) >= avoidR) return { x: tx, y: ty };
+    const angFromPort = Math.atan2(y - pb.y, x - pb.x);
+    const angToDest = Math.atan2(ty - pb.y, tx - pb.x);
+    let diff = angToDest - angFromPort;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    const stepAng = angFromPort + (diff >= 0 ? 0.55 : -0.55);
+    return { x: pb.x + Math.cos(stepAng) * (avoidR + 14), y: pb.y + Math.sin(stepAng) * (avoidR + 14) };
+}
 function fleetGroupTarget() {
-    // Objetivo COMPARTIDO de toda la flota: el enemigo mas cercano al JUGADOR (o el puerto en batalla).
-    // Asi la flota ataca en grupo y se agrupa, en vez de que cada barco persiga a uno distinto.
+    // Objetivo COMPARTIDO de toda la flota: primero los barcos enemigos vivos; solo cuando ya no quedan enemigos ataca el puerto.
     let best = null, bd = 1e9;
     const consider = (obj, x, y) => { const d = dist(player.gX, player.gY, x, y); if (d < bd) { bd = d; best = obj; } };
     if (gameState === STATE.BATTLE) {
         if (battleEnemy) consider(battleEnemy, battleEnemy.x, battleEnemy.y);
         if (portBattle) {
-            consider({ __port: true }, portBattle.x, portBattle.y);
-            for (const e of enemies) if (e.hp > 0) consider(e, e.x, e.y);
+            const aliveEnemies = enemies.filter(e => e.hp > 0);
+            if (aliveEnemies.length > 0) {
+                for (const e of aliveEnemies) consider(e, e.x, e.y);
+            } else {
+                consider({ __port: true }, portBattle.x, portBattle.y);
+            }
         }
     } else {
         for (const e of enemies) if (e.hp > 0 && (e.ai === 'approach' || e.ai === 'skirmish' || e.bounty || e.reconquest)) consider(e, e.x, e.y);
@@ -711,16 +744,17 @@ function separateShips(list, minD) {
             for (let j = i + 1; j < list.length; j++) {
                 const a = list[i], b = list[j];
                 if (a.hp <= 0 || b.hp <= 0) continue;
+                if (a.atPortStop && b.atPortStop) continue;
                 const d = dist(a.x, a.y, b.x, b.y);
                 if (d < minD && d > 0.001) {
                     const push = (minD - d) / 2, ux = (b.x - a.x) / d, uy = (b.y - a.y) / d;
-                    a.x -= ux * push; a.y -= uy * push;
-                    b.x += ux * push; b.y += uy * push;
+                    if (!a.atPortStop) { a.x -= ux * push; a.y -= uy * push; }
+                    if (!b.atPortStop) { b.x += ux * push; b.y += uy * push; }
                 } else if (d <= 0.001) {
                     // Exactamente en el mismo punto: separarlos en direcciones opuestas
                     const ang = (i * 2.1 + j) % (Math.PI * 2);
-                    a.x -= Math.cos(ang) * minD / 2; a.y -= Math.sin(ang) * minD / 2;
-                    b.x += Math.cos(ang) * minD / 2; b.y += Math.sin(ang) * minD / 2;
+                    if (!a.atPortStop) { a.x -= Math.cos(ang) * minD / 2; a.y -= Math.sin(ang) * minD / 2; }
+                    if (!b.atPortStop) { b.x += Math.cos(ang) * minD / 2; b.y += Math.sin(ang) * minD / 2; }
                 }
             }
         }
@@ -731,9 +765,50 @@ function updateFleetShips() {
     if (gameState !== STATE.ROAMING && gameState !== STATE.BATTLE) return;
     syncFleetShips(false);
     const groupTarget = fleetGroupTarget();
+    const aliveFleet = fleetShips.filter(fs => fs.hp > 0);
+    // Si estamos en batalla de puerto y ya no quedan barcos enemigos, la flota rodea el puerto y hace alto total
+    const surroundSlots = new Map();
+    if (gameState === STATE.BATTLE && portBattle && groupTarget && groupTarget.__port && aliveFleet.length > 0) {
+        const pb = portBattle;
+        const surroundR = PORT_FLEET_NO_ENTRY + 28; // anillo exterior seguro fuera de la hitbox del puerto (251px)
+        const sorted = [...aliveFleet].sort((a, b) => Math.atan2(a.y - pb.y, a.x - pb.x) - Math.atan2(b.y - pb.y, b.x - pb.x));
+        const baseAng = Math.atan2(sorted[0].y - pb.y, sorted[0].x - pb.x);
+        sorted.forEach((fs, idx) => {
+            const ang = baseAng + (idx * Math.PI * 2) / sorted.length;
+            surroundSlots.set(fs, { x: pb.x + Math.cos(ang) * surroundR, y: pb.y + Math.sin(ang) * surroundR });
+        });
+    }
     for (const fs of fleetShips) {
         if (fs.hp <= 0) continue;
+        fs.atPortStop = false;
         const target = groupTarget;
+        if (gameState === STATE.BATTLE && portBattle && target && target.__port && surroundSlots.has(fs)) {
+            const pb = portBattle;
+            const slot = surroundSlots.get(fs);
+            const dSlot = dist(fs.x, fs.y, slot.x, slot.y);
+            if (dSlot > 10) {
+                const wp = steerAroundPort(fs.x, fs.y, slot.x, slot.y, pb, PORT_FLEET_NO_ENTRY);
+                const want = Math.atan2(wp.x - fs.x, -(wp.y - fs.y));
+                turnToward(fs, want, 0.07);
+                const spd = Math.min(1.6, Math.max(0.7, dSlot * 0.08));
+                fs.x += Math.sin(fs.angle) * spd;
+                fs.y += -Math.cos(fs.angle) * spd;
+            } else {
+                // Alto total rodeando el puerto sin invadir su hitbox
+                fs.x = slot.x;
+                fs.y = slot.y;
+                fs.atPortStop = true;
+                const aimPort = Math.atan2(pb.x - fs.x, -(pb.y - fs.y));
+                turnToward(fs, aimPort, 0.08);
+            }
+            const dPort = dist(fs.x, fs.y, pb.x, pb.y);
+            if (fs.reload-- <= 0 && dPort < 460) {
+                const a = Math.atan2(pb.x - fs.x, -(pb.y - fs.y));
+                projectiles.push({ x: fs.x, y: fs.y, vx: Math.sin(a) * 7, vy: -Math.cos(a) * 7, life: 60, hostile: false, npc: true, target });
+                fs.reload = 80 + Math.random() * 40; sfx('cannon');
+            }
+            continue;
+        }
         let tx, ty;
         if (target) {
             tx = target.__port ? portBattle.x : target.x;
@@ -744,10 +819,14 @@ function updateFleetShips() {
             ty = player.gY + Math.sin(i * 2.1 + 0.6) * 150;
         } else { tx = player.gX + 120; ty = player.gY + 120; }
         const d = dist(fs.x, fs.y, tx, ty);
-        const want = Math.atan2(tx - fs.x, -(ty - fs.y));
+        const wp = (gameState === STATE.BATTLE && portBattle)
+            ? steerAroundPort(fs.x, fs.y, tx, ty, portBattle, PORT_FLEET_NO_ENTRY)
+            : { x: tx, y: ty };
+        const want = Math.atan2(wp.x - fs.x, -(wp.y - fs.y));
         turnToward(fs, want, 0.06);
         const spd = target ? 1.6 : 1.4;
         if (d > 90) { fs.x += Math.sin(fs.angle) * spd; fs.y += -Math.cos(fs.angle) * spd; }
+        if (gameState === STATE.ROAMING) collideObstacles(fs);
         if (target && fs.reload-- <= 0 && d < 450) {
             const a = Math.atan2(tx - fs.x, -(ty - fs.y));
             projectiles.push({ x: fs.x, y: fs.y, vx: Math.sin(a) * 7, vy: -Math.cos(a) * 7, life: 60, hostile: false, npc: true, target });
@@ -755,6 +834,7 @@ function updateFleetShips() {
         }
     }
     separateShips(fleetShips, 70); // la flota no se amontona ni se traspasa
+    enforceFleetPortHitbox();
     fleetShips = fleetShips.filter(fs => fs.hp > 0);
 }
 const PORT_BATTLE_STATS = {
@@ -1162,6 +1242,19 @@ function loadGame() {
     player.ammo = Math.max(0, Math.min(AMMO_MAX, n(d.ammo, 50)));
     conqueredPorts = (d.conquered && typeof d.conquered === 'object') ? d.conquered : {};
     reconquest = (d.reconquest && typeof d.reconquest === 'object') ? d.reconquest : {};
+    for (const nm of Object.keys(reconquest)) {
+        if (!conqueredPorts[nm]) { delete reconquest[nm]; continue; }
+        const p = ports.find(q => q.name === nm);
+        if (!p) { delete reconquest[nm]; continue; }
+        const st = PORT_BATTLE_STATS[p.type] || PORT_BATTLE_STATS.med;
+        const n = st.defMin + Math.floor(Math.random() * (st.defMax - st.defMin + 1));
+        for (let i = 0; i < n; i++) {
+            const t = st.defPool[Math.floor(Math.random() * st.defPool.length)];
+            const sd = shipDef(t);
+            const a = Math.random() * Math.PI * 2, dd = 300 + Math.random() * 500;
+            enemies.push({ type: t, x: p.x + Math.cos(a) * dd, y: p.y + Math.sin(a) * dd, angle: Math.random() * Math.PI * 2, hp: sd.hp, maxHp: sd.hp, size: sd.size, speed: sd.speed, ai: 'approach', reload: 60 + Math.random() * 60, orbitDir: Math.random() < 0.5 ? 1 : -1, bounty: false, reconquest: nm });
+        }
+    }
     fleet = Array.isArray(d.fleet) ? d.fleet.filter(f => f && SHIP_SKINS.some(sk => sk.id === f.skinId) && (f.order === 'follow' || f.order === 'reinforce')) : [];
     captainRep = Math.max(0, Math.min(100, n(d.captainRep, 20)));
     portRep = (d.portRep && typeof d.portRep === 'object') ? d.portRep : {};
@@ -2139,7 +2232,15 @@ function startReconquest(portName) {
 function updatePortBattle() {
     if (!portBattle || gameState !== STATE.BATTLE) return;
     const pb = portBattle;
-    pushOut(pb.x, pb.y, 115, 118, -0.3);
+    // Hitbox circular ampliada del puerto (cubre todo el sprite de 340px para que ningun barco entre debajo)
+    pushOut(pb.x, pb.y, PORT_BATTLE_HITBOX + 30, PORT_BATTLE_HITBOX + 33, -0.3);
+    enforceFleetPortHitbox();
+    // Si el jugador se aleja demasiado de la arena del puerto, escapa del combate
+    if (dist(player.gX, player.gY, pb.x, pb.y) > 1250) {
+        portBattle = null;
+        endBattle(false, true, 'player');
+        return;
+    }
     // Defensores: comportamiento según el tamaño/categoría del barco
     for (const e of enemies) {
         if (e.hp <= 0) continue;
@@ -2188,6 +2289,17 @@ function updatePortBattle() {
         if (e.ramCD) e.ramCD--;
     }
     separateShips(enemies, 70); // los defensores no se amontonan ni se traspasan (sin dano entre ellos)
+    for (const e of enemies) {
+        if (e.hp <= 0) continue;
+        const minDefR = PORT_BATTLE_HITBOX + (e.size || 25) * 1.35 + 8;
+        const dPort = dist(e.x, e.y, pb.x, pb.y);
+        if (dPort < minDefR) {
+            const a = dPort > 0.001 ? Math.atan2(e.y - pb.y, e.x - pb.x) : Math.random() * Math.PI * 2;
+            e.x = pb.x + Math.cos(a) * minDefR;
+            e.y = pb.y + Math.sin(a) * minDefR;
+        }
+    }
+    enforceFleetPortHitbox();
     // Mortero del puerto (mediano y grande): dispara cada 5 segundos
     const st = PORT_BATTLE_STATS[pb.size];
     if (st.mortar > 0) {
@@ -3407,7 +3519,7 @@ function update() {
         }
         if (!p.hostile && !p.npc && portBattle) {
             const pb = portBattle;
-            if (dist(p.x, p.y, pb.x, pb.y) < 110) {
+            if (dist(p.x, p.y, pb.x, pb.y) < PORT_BATTLE_HITBOX) {
                 pb.hp -= 10 + player.upgrades.cannons; p.life = 0;
                 spawnExplosion(p.x, p.y, '#7f8c8d'); sfx('hit');
             } else {
@@ -3450,14 +3562,18 @@ function update() {
             const t = p.target;
             if (t.__port) {
                 if (!portBattle) { p.life = 0; }
-                else if (dist(p.x, p.y, portBattle.x, portBattle.y) < 110) {
+                else if (dist(p.x, p.y, portBattle.x, portBattle.y) < PORT_BATTLE_HITBOX) {
                     portBattle.hp -= 10; p.life = 0; spawnExplosion(p.x, p.y, '#7f8c8d');
                 }
             } else if (t === battleEnemy) {
+                const hitR = t.type === 'kraken' ? KRAKEN_CFG.headR : 25;
                 if (!battleEnemy) { p.life = 0; }
-                else if (dist(p.x, p.y, t.x, t.y) < 25) {
-                    t.hp -= 10; p.life = 0; spawnExplosion(p.x, p.y, '#7f8c8d');
-                    if (t.hp <= 0) { if (t.type === 'kraken') krakenCheckPhase(t); else triggerSinking(true); }
+                else if (dist(p.x, p.y, t.x, t.y) < hitR) {
+                    if (t.type === 'kraken' && t.resurrect > 0) { p.life = 0; }
+                    else {
+                        t.hp -= 10; p.life = 0; spawnExplosion(p.x, p.y, '#7f8c8d');
+                        if (t.hp <= 0) { if (t.type === 'kraken') krakenCheckPhase(t); else triggerSinking(true); }
+                    }
                 }
             } else {
                 if (!enemies.includes(t)) { p.life = 0; }
