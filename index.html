@@ -86,7 +86,7 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
 #msg-area{position:absolute;top:15%;width:100%;text-align:center;pointer-events:none;z-index:60}
 .pop-msg{font-size:24px;font-weight:bold;color:#fff;text-shadow:2px 2px 0 #000;animation:fadeUp 4.5s forwards;margin-bottom:5px}
 /* PRIMER OFICIAL: bocadillo negro a la izquierda, debajo del HUD */
-#first-mate{position:absolute;top:64px;left:10px;max-width:72%;display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.88);border:2px solid #f1c40f;border-radius:12px;padding:6px 12px 6px 6px;z-index:70;pointer-events:none;transform:translateX(110vw);opacity:0;transition:transform .4s ease,opacity .4s ease}
+#first-mate{position:absolute;top:84px;left:10px;max-width:60%;display:flex;align-items:center;gap:7px;background:rgba(0,0,0,.88);border:2px solid #f1c40f;border-radius:12px;padding:5px 10px 5px 5px;z-index:70;pointer-events:none;transform:translateX(110vw);opacity:0;transition:transform .4s ease,opacity .4s ease}
 #achievements-screen{display:none;z-index:160}
 #achievements-screen.visible{display:flex;align-items:center;justify-content:center}
 .achievements-content{background:rgba(15,25,35,.97);border:2px solid #f1c40f;border-radius:14px;padding:18px 20px;width:min(92vw,480px);max-height:84vh;overflow-y:auto;text-align:center}
@@ -95,12 +95,12 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
 .ach-item.unlocked{border-color:#f1c40f;background:rgba(241,196,15,.08)}
 .ach-item.locked{opacity:.55}
 .ach-icon{font-size:26px;min-width:32px;text-align:center}
-#achievement-toast{position:absolute;top:14px;left:50%;transform:translate(-50%,-80px);background:rgba(0,0,0,.92);border:2px solid #f1c40f;border-radius:12px;padding:10px 18px;z-index:180;pointer-events:none;font-size:15px;text-align:center;max-width:88vw;opacity:0;transition:transform .4s ease,opacity .4s ease}
+#achievement-toast{position:absolute;top:14px;left:50%;transform:translate(-50%,-80px);background:rgba(0,0,0,.92);border:2px solid #f1c40f;border-radius:12px;padding:10px 18px;z-index:180;pointer-events:none;font-size:15px;text-align:center;max-width:88vw;opacity:0;transition:transform .4s ease,opacity .4s ease;color:#fff}
 #achievement-toast.visible{transform:translate(-50%,0);opacity:1}
 #first-mate.visible{transform:translateX(0);opacity:1}
 #first-mate.leaving{transform:translateX(-130%);opacity:0}
-#first-mate img{width:52px;height:52px;border-radius:8px;object-fit:cover;flex-shrink:0}
-#first-mate-text{color:#fff;font-size:15px;font-weight:bold;text-shadow:1px 1px 0 #000;line-height:1.25}
+#first-mate img{width:44px;height:44px;border-radius:8px;object-fit:cover;flex-shrink:0}
+#first-mate-text{color:#fff;font-size:13px;font-weight:bold;text-shadow:1px 1px 0 #000;line-height:1.25}
 @keyframes fadeUp{0%{opacity:1;transform:translateY(0)}55%{opacity:1;transform:translateY(-18px)}100%{opacity:0;transform:translateY(-50px)}}
 .result-content{text-align:center;color:#fff}
 .btn-ui{background:#d35400;color:#fff;border:2px solid #fff;padding:15px 40px;font-size:18px;margin-top:20px;cursor:pointer;border-radius:5px;font-weight:bold}
@@ -849,7 +849,11 @@ function updateFleetShips() {
             const dPort = dist(fs.x, fs.y, pb.x, pb.y);
             if (fs.reload-- <= 0 && dPort < 460) {
                 const a = Math.atan2(pb.x - fs.x, -(pb.y - fs.y));
-                projectiles.push({ x: fs.x, y: fs.y, vx: Math.sin(a) * 7, vy: -Math.cos(a) * 7, life: 60, hostile: false, npc: true, target });
+                const px = Math.cos(a), py = Math.sin(a); // perpendicular a la direccion
+                broadsideOffsets(4, 50).forEach((o, i) => {
+                    const isReal = i === Math.floor((4 - 1) / 2);
+                    projectiles.push({ x: fs.x + px * o, y: fs.y + py * o, vx: Math.sin(a) * 7, vy: -Math.cos(a) * 7, life: 60, hostile: false, npc: true, target: isReal ? target : undefined, visual: !isReal || undefined });
+                });
                 fs.reload = 80 + Math.random() * 40; sfx('cannon');
             }
             continue;
@@ -874,7 +878,11 @@ function updateFleetShips() {
         if (gameState === STATE.ROAMING) collideObstacles(fs);
         if (target && fs.reload-- <= 0 && d < 450) {
             const a = Math.atan2(tx - fs.x, -(ty - fs.y));
-            projectiles.push({ x: fs.x, y: fs.y, vx: Math.sin(a) * 7, vy: -Math.cos(a) * 7, life: 60, hostile: false, npc: true, target });
+            const px = Math.cos(a), py = Math.sin(a); // perpendicular a la direccion
+            broadsideOffsets(4, 50).forEach((o, i) => {
+                const isReal = i === Math.floor((4 - 1) / 2);
+                projectiles.push({ x: fs.x + px * o, y: fs.y + py * o, vx: Math.sin(a) * 7, vy: -Math.cos(a) * 7, life: 60, hostile: false, npc: true, target: isReal ? target : undefined, visual: !isReal || undefined });
+            });
             fs.reload = 80 + Math.random() * 40; sfx('cannon');
         }
     }
@@ -3845,7 +3853,7 @@ function update() {
                 else if (!resolving) { resolving = true; gameState = STATE.SINKING; showMsg("¡HUNDIDO EN COMBATE!", "#c0392b"); setTimeout(playerDefeat, 2000); }
             }
         }
-        if (!p.hostile && !p.npc && portBattle) {
+        if (!p.hostile && !p.npc && !p.visual && portBattle) {
             const pb = portBattle;
             if (dist(p.x, p.y, pb.x, pb.y) < PORT_BATTLE_HITBOX) {
                 pb.hp -= 10 + player.upgrades.cannons; p.life = 0;
@@ -3863,7 +3871,7 @@ function update() {
             }
             enemies = enemies.filter(e => e.hp > 0);
         }
-        if (!p.hostile && !p.npc && battleEnemy) {
+        if (!p.hostile && !p.npc && !p.visual && battleEnemy) {
             const hitR = battleEnemy.type === 'kraken' ? KRAKEN_CFG.headR : 25;
             if (dist(p.x, p.y, battleEnemy.x, battleEnemy.y) < hitR) {
                 if (battleEnemy.type === 'kraken' && battleEnemy.resurrect > 0) { p.life = 0; }
@@ -3874,7 +3882,7 @@ function update() {
                 }
             }
         }
-        if (!p.hostile && !p.npc && gameState === STATE.ROAMING) {
+        if (!p.hostile && !p.npc && !p.visual && gameState === STATE.ROAMING) {
             for (const e of enemies) {
                 if (e.type === 'hunter' || e.type === 'ghost' || dist(p.x, p.y, e.x, e.y) >= 25) continue;
                 e.hp -= 10 + player.upgrades.cannons; p.life = 0;
@@ -3886,7 +3894,7 @@ function update() {
                 break;
             }
         }
-        if (p.npc && p.target && gameState === STATE.BATTLE) {
+        if (p.npc && p.target && !p.visual && gameState === STATE.BATTLE) {
             const t = p.target;
             if (t.__port) {
                 if (!portBattle) { p.life = 0; }
@@ -3911,7 +3919,7 @@ function update() {
                 }
             }
         }
-        if (p.npc && p.target && gameState === STATE.ROAMING) {
+        if (p.npc && p.target && !p.visual && gameState === STATE.ROAMING) {
             const t = p.target;
             if (!enemies.includes(t)) { p.life = 0; }
             else if (dist(p.x, p.y, t.x, t.y) < 25) {
@@ -4307,8 +4315,25 @@ function fire(off) {
     if ((gameState !== STATE.BATTLE && gameState !== STATE.ROAMING) || !cannonsActive || player.reloadTimer > 0 || resolving) return;
     if (player.ammo <= 0) { showMsg("💣 ¡SIN BALAS DE CAÑÓN! Compra en la Armería del puerto.", "#e74c3c"); sfx('hit'); return; }
     player.ammo--;
+    const pSize = player.equippedSkin === 'kraken' ? 73 : (player.equippedSkin === 'abismo' ? 82 : 72);
     const a = player.angle + off;
-    projectiles.push({ x: player.gX, y: player.gY, vx: Math.sin(a) * 7, vy: -Math.cos(a) * 7, life: 50, hostile: false });
+    const fx = Math.sin(player.angle), fy = -Math.cos(player.angle); // adelante
+    const rx = Math.cos(player.angle), ry = Math.sin(player.angle); // derecha
+    const dx = Math.sin(a), dy = -Math.cos(a); // direccion de disparo
+    const isSide = Math.abs(off) > 1.0 && Math.abs(off) < 2.0; // +-1.57
+    const offs = broadsideOffsets(4, pSize);
+    const mid = Math.floor((4 - 1) / 2);
+    offs.forEach((o, i) => {
+        let px, py;
+        if (isSide) { // lateral: a lo largo del casco, un poco hacia el lado
+            const lat = (off > 0 ? 1 : -1) * pSize * 0.22;
+            px = player.gX + fx * o + rx * lat; py = player.gY + fy * o + ry * lat;
+        } else { // proa/popa: a lo ancho de la proa/popa
+            const along = (Math.abs(off) < 0.1 ? 1 : -1) * pSize * 0.45;
+            px = player.gX + fx * along + rx * o; py = player.gY + fy * along + ry * o;
+        }
+        projectiles.push({ x: px, y: py, vx: dx * 7, vy: dy * 7, life: 50, hostile: false, visual: i !== mid || undefined });
+    });
     player.reloadTimer = 60; sfx('cannon');
     if (gameTime - lastFireSay > 30) { lastFireSay = gameTime; officerSayKind('fire'); }
 }
