@@ -86,8 +86,9 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
 #msg-area{position:absolute;top:15%;width:100%;text-align:center;pointer-events:none;z-index:60}
 .pop-msg{font-size:24px;font-weight:bold;color:#fff;text-shadow:2px 2px 0 #000;animation:fadeUp 4.5s forwards;margin-bottom:5px}
 /* PRIMER OFICIAL: bocadillo negro a la izquierda, debajo del HUD */
-#first-mate{position:absolute;top:64px;left:10px;max-width:72%;display:none;align-items:center;gap:8px;background:rgba(0,0,0,.88);border:2px solid #f1c40f;border-radius:12px;padding:6px 12px 6px 6px;z-index:70;pointer-events:none}
-#first-mate.visible{display:flex}
+#first-mate{position:absolute;top:64px;left:10px;max-width:72%;display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.88);border:2px solid #f1c40f;border-radius:12px;padding:6px 12px 6px 6px;z-index:70;pointer-events:none;transform:translateX(110vw);opacity:0;transition:transform .4s ease,opacity .4s ease}
+#first-mate.visible{transform:translateX(0);opacity:1}
+#first-mate.leaving{transform:translateX(-130%);opacity:0}
 #first-mate img{width:52px;height:52px;border-radius:8px;object-fit:cover;flex-shrink:0}
 #first-mate-text{color:#fff;font-size:15px;font-weight:bold;text-shadow:1px 1px 0 #000;line-height:1.25}
 @keyframes fadeUp{0%{opacity:1;transform:translateY(0)}55%{opacity:1;transform:translateY(-18px)}100%{opacity:0;transform:translateY(-50px)}}
@@ -1843,15 +1844,51 @@ canvas.addEventListener('click', e => {
 // === UTILIDADES ===
 function dist(x1, y1, x2, y2) { return Math.hypot(x2 - x1, y2 - y1); }
 function fmtDist(d) { return d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km'; }
-let firstMateTimer = null;
+let firstMateTimer = null, firstMateHideTimer = null;
+const OFFICER_LINES = {
+    anchorUp: ["¡Levar anclas!", "¡Anclas arriba, capitán! ¡A navegar!", "¡Leven anclas, que el mar nos espera!"],
+    anchorDown: ["¡Soltar el ancla!", "¡Ancla al agua, capitán!", "¡Echamos el ancla!"],
+    night: ["🌙 Cae la noche, capitán.", "🌙 Se hace de noche... mantengan los ojos abiertos.", "🌙 La noche cae sobre el mar."],
+    dawn: ["☀️ Amanece, capitán.", "☀️ Sale el sol, un nuevo día en el mar.", "☀️ Amanece... buen momento para navegar."],
+    ultratumba: ["🌫️ ¡Noche de ultratumba!", "🌫️ La niebla... esto no es una noche normal, capitán.", "🌫️ ¡Ultratumba! Que nadie se separe del barco."],
+    destNear: ["📍 Estamos cerca del destino.", "📍 Ya casi llegamos, capitán.", "📍 El destino está a la vista."],
+    destArrived: ["📍 ¡Hemos llegado!", "📍 ¡Destino alcanzado, capitán!", "📍 Llegamos. ¡Buen viaje!"],
+    attack: ["⚔️ ¡Nos atacan!", "⚔️ ¡Enemigos! ¡A las armas!", "⚔️ ¡Nos disparan, capitán!"],
+    enemySighted: ["¡Enemigo a la vista!", "¡Barco enemigo a la vista, capitán!", "¡Ahí! ¡Un barco enemigo se acerca!"],
+    enemyEscaped: ["¡Perdimos al enemigo!", "Se nos escapó... maldita sea.", "El enemigo se perdió en el mar."],
+    playerEscaped: ["¡Escapamos por poco!", "¡Nos libramos de ellos, capitán!", "Uf... eso estuvo cerca."],
+    victory: ["¡Victoria!", "¡Victoria, capitán! ¡El mar es nuestro!", "¡Lo logramos! ¡Victoria!"],
+    trap: ["¡Es una trampa!", "¡Es una trampa! ¡A las armas!", "¡Nos tendieron una trampa, capitán!"],
+    fire: ["¡Fuego!", "¡Disparen!", "¡Fuego a discreción!", "¡Que truenen los cañones!"],
+    wreckLoot: ["¡Botín!", "¡Tesoro, capitán!", "¡Miren lo que encontramos!"],
+    wreckEmpty: ["Nada por aquí... solo madera podrida.", "Vacío. Ni una moneda.", "Este naufragio no tenía nada."],
+    kraken: ["¡EL KRAKEN! ¡Que los dioses nos ayuden!", "¡Es el Kraken, capitán!", "¡El monstruo ha despertado!"]
+};
+const officerLastIdx = {};
+function officerSayKind(kind) {
+    const lines = OFFICER_LINES[kind];
+    if (!lines || !lines.length) return;
+    let i = Math.floor(Math.random() * lines.length);
+    if (lines.length > 1 && i === officerLastIdx[kind]) i = (i + 1) % lines.length; // nunca repetir la misma frase dos veces seguidas
+    officerLastIdx[kind] = i;
+    officerSay(lines[i]);
+}
 function officerSay(text) {
     const el = $('first-mate');
     if (!el) return;
     $('first-mate-text').innerText = text;
+    el.classList.remove('visible', 'leaving');
+    void el.offsetWidth; // forzar reflow: el bocadillo vuelve fuera de pantalla (derecha) antes de entrar deslizando
     el.classList.add('visible');
     if (firstMateTimer) clearTimeout(firstMateTimer);
-    firstMateTimer = setTimeout(() => el.classList.remove('visible'), 4500);
+    if (firstMateHideTimer) clearTimeout(firstMateHideTimer);
+    firstMateTimer = setTimeout(() => {
+        el.classList.remove('visible');
+        el.classList.add('leaving'); // sale deslizando a la izquierda
+        firstMateHideTimer = setTimeout(() => el.classList.remove('leaving'), 450);
+    }, 4500);
 }
+let lastSightedSay = -999, lastFireSay = -999; // enfriamientos del oficial (gameTime)
 function showMsg(text, color) {
     const el = document.createElement('div'); el.className = 'pop-msg'; el.innerText = text; el.style.color = color || 'white';
     $('msg-area').appendChild(el); setTimeout(() => el.remove(), 4500);
@@ -2108,7 +2145,7 @@ function startBattle(e) {
     projectiles = []; sinkingEnemy = null;
     battleEnemy = { ...e, x: 100000, y: 99600, angle: Math.PI, reload: 60, bai: (shipCat(e.type) === 'small' && shipDef(e.type).canFlee !== false) ? 'flee' : 'fight', baiTimer: 300, orbitDir: Math.random() < 0.5 ? 1 : -1, bounceX: 0, bounceY: 0 };
     fleetShips = fleet.filter(f => f.order === 'follow').map((f, i) => spawnFleetShip(f, 100000 + Math.cos(i * 2.1) * 200, 100000 + Math.sin(i * 2.1) * 200));
-    enemies = [battleEnemy]; setCannonsActive(true); officerSay("⚔️ ¡Nos atacan!");
+    enemies = [battleEnemy]; setCannonsActive(true); officerSayKind('attack');
     ui.btnShootF.style.visibility = player.upgrades.frontCannon ? 'visible' : 'hidden';
     ui.btnShootB.style.visibility = player.upgrades.rearCannon ? 'visible' : 'hidden';
     let track = 'battleSmall';
@@ -2172,9 +2209,9 @@ function endBattle(win, escaped, whoEscaped, gold = 0, rum = 0, maps = 0, winMsg
     if (lastBattleType === 'kraken') { krakenCD = CFG.cooldown * 3; krakenActive = false; krakenGrabbed = false; krakenEventActive = false; hideKrakenGrab(); } // para re-invocarlo hay que escuchar el rumor otra vez
     lastBattleType = null;
     const title = $('result-title'), loot = $('result-loot'), btn = $('btn-continue');
-    if (escaped) { title.innerText = "FIN DEL COMBATE"; title.style.color = "#3498db"; loot.innerHTML = whoEscaped === 'player' ? "HAS ESCAPADO" : "EL ENEMIGO ESCAPÓ"; officerSay(whoEscaped === 'player' ? "¡Escapamos por poco!" : "¡Perdimos al enemigo!"); }
+    if (escaped) { title.innerText = "FIN DEL COMBATE"; title.style.color = "#3498db"; loot.innerHTML = whoEscaped === 'player' ? "HAS ESCAPADO" : "EL ENEMIGO ESCAPÓ"; officerSayKind(whoEscaped === 'player' ? 'playerEscaped' : 'enemyEscaped'); }
     else if (win) {
-        title.innerText = winMsg || "¡VICTORIA!"; title.style.color = "#f1c40f";
+        title.innerText = winMsg || "¡VICTORIA!"; title.style.color = "#f1c40f"; officerSayKind('victory');
         player.inventory.gold += gold; player.inventory.rum += rum;
         loot.innerHTML = `Botín:<br>${uiIcon('oro.png', '💰')} ${gold} Oro<br>${uiIcon('ron.png', '🍾')} ${rum} Ron<br>${uiIcon('mapa-del-tesoro.png', '🗺️')} ${maps} Mapas`;
     } else {
@@ -2415,6 +2452,7 @@ function trackCircles() {
 function summonKraken() {
     if (krakenActive || gameState !== STATE.ROAMING) return;
     krakenActive = true;
+    officerSayKind('kraken');
     startKrakenBattle();
 }
 function startKrakenBattle() {
@@ -2989,17 +3027,18 @@ function inspectWreck(w) {
         const sd = shipDef(type);
         const maxHp = sd.hp;
         const hp = Math.max(1, Math.floor(maxHp * 0.5)), size = sd.size, spd = sd.speed;
-        showMsg("¡ERA UNA TRAMPA! ¡Piratas emboscados!", "#e74c3c"); sfx('cannon');
+        sfx('cannon');
         startBattle({ x: w.x, y: w.y, angle: 0, hp, maxHp, size, type, reload: 60, canFlee: sd.canFlee !== false, speed: spd });
+        officerSayKind('trap');
     } else if (roll < 0.6) {
         const g = Math.floor(Math.random() * 401) + 100, rum = Math.floor(Math.random() * 11) + 5;
         player.inventory.gold += g; player.inventory.rum += rum;
         addCaptainRep(2, true);
         if (Math.random() < 0.15) { player.mapCount++; showMsg("¡MAPA ENCONTRADO!", "#9b59b6"); }
         if (player.repairKits < 3 && Math.random() < 0.15) { player.repairKits++; showMsg("🧰 ¡KIT DE REPARACIÓN ENCONTRADO!", "#2ecc71"); }
-        showMsg(`+${g} ORO / +${rum} RON`, "#f1c40f"); sfx('coin');
+        showMsg(`+${g} ORO / +${rum} RON`, "#f1c40f"); sfx('coin'); officerSayKind('wreckLoot');
     } else {
-        showMsg("Solo madera podrida... no hay nada útil.", "#bdc3c7");
+        officerSayKind('wreckEmpty');
     }
     // Al investigarlo, el naufragio hace la animación de hundirse y desaparece
     spawnExplosion(w.x, w.y, '#5dade2'); sfx('sink');
@@ -3185,11 +3224,11 @@ function update() {
     if (gameState === STATE.ROAMING) {
         const n = isNight();
         if (n !== wasNight) {
-            wasNight = n; officerSay(n ? "🌙 Cae la noche, capitán." : "☀️ Amanece, capitán."); playDayNightMusic();
+            wasNight = n; officerSayKind(n ? 'night' : 'dawn'); playDayNightMusic();
             // NOCHE DE ULTRATUMBA: al caer la noche, solo suena el sonido de ultratumba (no la música del fantasma)
             if (n && !ultratumba && Math.random() < CFG.ultratumbaP) {
                 ultratumba = true; ultratumbaTimer = CFG.ultratumbaFrames;
-                officerSay("🌫️ ¡Noche de ultratumba!"); sfx('ghost');
+                officerSayKind('ultratumba'); sfx('ghost');
             }
             // Al amanecer, el Fantasma se desvanece (regla general, no solo del evento)
             // La noche de ultratumba tambien termina al amanecer: es un evento de NOCHE y no
@@ -3280,8 +3319,8 @@ function update() {
         });
         if (!inRange) ui.actionBtn.style.display = 'none';
         islands.forEach(i => pushOut(i.x, i.y, i.radius - 20, i.radius - 15, -0.5));
-        if (destination && !destination.hunt) { const dDest = dist(player.gX, player.gY, destination.x, destination.y); if (dDest < 1000 && !destNearSaid) { destNearSaid = true; officerSay("📍 Estamos cerca del destino."); } else if (dDest >= 1000) destNearSaid = false; }
-        if (destination && !destination.hunt && dist(player.gX, player.gY, destination.x, destination.y) < 260) { destination = null; destNearSaid = false; updateDestBtn(); officerSay("📍 ¡Hemos llegado!"); sfx('coin'); }
+        if (destination && !destination.hunt) { const dDest = dist(player.gX, player.gY, destination.x, destination.y); if (dDest < 1000 && !destNearSaid) { destNearSaid = true; officerSayKind('destNear'); } else if (dDest >= 1000) destNearSaid = false; }
+        if (destination && !destination.hunt && dist(player.gX, player.gY, destination.x, destination.y) < 260) { destination = null; destNearSaid = false; updateDestBtn(); officerSayKind('destArrived'); sfx('coin'); }
         if (rumorMark && dist(rumorMark.x, rumorMark.y, player.gX, player.gY) < 300 && !wrecks.some(w => w.state === 'uninspected' && dist(player.gX, player.gY, w.x, w.y) < 500)) { rumorMark = null; showMsg("No hay nada aquí... el rumor era falso.", "#e74c3c"); }
         rocks.forEach(r => {
             if (!pushOut(r.x, r.y, r.size - 15, r.size, -0.8)) return;
@@ -3430,6 +3469,7 @@ function update() {
             collideObstacles(e); // los barcos no atraviesan islas, puertos ni islas rocosas
             const hitR = 32 + e.size;
             const dCol = dist(e.x, e.y, player.gX, player.gY);
+            if (gameState === STATE.ROAMING && dCol < 700 && gameTime - lastSightedSay > 75) { lastSightedSay = gameTime; officerSayKind('enemySighted'); }
             if (gameState === STATE.ROAMING && dCol < hitR) {
                 if (e.type === 'hunter' || e.type === 'ghost') startBattle(e); // la arena sigue para el Cazador y el Fantasma
                 else {
@@ -4051,6 +4091,7 @@ function fire(off) {
     const a = player.angle + off;
     projectiles.push({ x: player.gX, y: player.gY, vx: Math.sin(a) * 7, vy: -Math.cos(a) * 7, life: 50, hostile: false });
     player.reloadTimer = 60; sfx('cannon');
+    if (gameTime - lastFireSay > 30) { lastFireSay = gameTime; officerSayKind('fire'); }
 }
 (function setupControls() {
     const hold = (id, k) => {
@@ -4062,7 +4103,7 @@ function fire(off) {
     hold('btn-left', 'Left'); hold('btn-right', 'Right');
     const stealBtnEl = $('btn-steal-cargo');
     if (stealBtnEl) stealBtnEl.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); stealMission(); });
-    tap(ui.anchorBtn, () => { player.isSailing = !player.isSailing; ui.anchorBtn.classList.toggle('sailing'); officerSay(player.isSailing ? "¡Levar anclas!" : "¡Soltar el ancla!"); });
+    tap(ui.anchorBtn, () => { player.isSailing = !player.isSailing; ui.anchorBtn.classList.toggle('sailing'); officerSayKind(player.isSailing ? 'anchorUp' : 'anchorDown'); });
     tap(ui.btnShootL, () => fire(-1.57));
     tap(ui.btnShootR, () => fire(1.57));
     tap(ui.btnShootF, () => { if (player.upgrades.frontCannon) fire(0); });
