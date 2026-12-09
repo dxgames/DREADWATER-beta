@@ -595,6 +595,100 @@ function pickSpawnType(table) { let r = Math.random(); for (const [t, p] of tabl
 let captainRep = 20;
 let portRep = {}; // { nombrePuerto: 0-100 }
 let searchOrder = null; // { timer, port } orden de busqueda de la Marina Real
+// === BATALLA DE PUERTOS 0.9.0 ===
+let portBattle = null; // {port, mode, hp, maxHp, size, mortarTimer, x, y}
+let conqueredPorts = {}; // nombre -> {since} puertos conquistados (bandera pirata, oro pasivo)
+let reconquest = {}; // nombre -> true, puerto conquistado en modo reconquista
+let conquestTimer = 0; // frames hasta el proximo ciclo de oro pasivo / reconquista (5 min = 18000)
+// === FLOTA 0.9.0 ===
+let fleet = []; // {skinId, order} order: 'follow' (seguir) | 'reinforce' (refuerzo)
+let fleetShips = []; // entidades activas {skinId, order, hp, maxHp, x, y, angle, reload}
+const FLEET_HP = 150;
+function fleetSpriteKey(skinId) {
+    const sk = SHIP_SKINS.find(x => x.id === skinId);
+    if (!sk) return 'player';
+    if (sk.id === 'kraken') return 'skin_kraken';
+    if (sk.id === 'abismo') return 'skin_abismo_f0';
+    return sk.sprite;
+}
+function assignFleet(skinId, order) {
+    if (skinId === player.equippedSkin || !player.ownedSkins.includes(skinId)) return;
+    const ex = fleet.find(f => f.skinId === skinId);
+    if (ex) ex.order = order; else fleet.push({ skinId, order });
+    saveGame(true); syncFleetShips(true);
+    renderPortMenu('fleet', 'Barco asignado a la flota: ' + (order === 'follow' ? 'SEGUIR' : 'REFUERZO') + '.', '#2ecc71');
+}
+function removeFleet(skinId) {
+    fleet = fleet.filter(f => f.skinId !== skinId);
+    fleetShips = fleetShips.filter(f => f.skinId !== skinId);
+    saveGame(true); renderPortMenu('fleet', 'Barco retirado de la flota.', '#f1c40f');
+}
+function spawnFleetShip(f, x, y) {
+    return { skinId: f.skinId, order: f.order, hp: FLEET_HP, maxHp: FLEET_HP, x, y, angle: player.angle, reload: 60 };
+}
+function syncFleetShips(reset) {
+    // En mar abierto solo aparecen los de SEGUIR; en arena aparecen segun la batalla.
+    if (gameState !== STATE.ROAMING) return;
+    for (const f of fleet) {
+        if (f.order !== 'follow') continue;
+        if (!fleetShips.some(fs => fs.skinId === f.skinId)) {
+            const i = fleetShips.length;
+            fleetShips.push(spawnFleetShip(f, player.gX + Math.cos(i * 2.1) * 150, player.gY + Math.sin(i * 2.1) * 150));
+        }
+    }
+    fleetShips = fleetShips.filter(fs => fleet.some(f => f.skinId === fs.skinId && f.order === 'follow'));
+    if (reset) fleetShips.forEach(fs => { fs.hp = fs.maxHp; });
+}
+function nearestFleetTarget(fs) {
+    // Devuelve el objetivo enemigo mas cercano (barco enemigo, puerto en batalla o Kraken)
+    let best = null, bd = 1e9;
+    const consider = (obj, x, y) => { const d = dist(fs.x, fs.y, x, y); if (d < bd) { bd = d; best = obj; } };
+    if (gameState === STATE.BATTLE) {
+        if (battleEnemy) consider(battleEnemy, battleEnemy.x, battleEnemy.y);
+        if (portBattle) {
+            consider({ __port: true }, portBattle.x, portBattle.y);
+            for (const e of enemies) if (e.hp > 0) consider(e, e.x, e.y);
+        }
+    } else {
+        for (const e of enemies) if (e.hp > 0 && (e.ai === 'approach' || e.ai === 'skirmish' || e.bounty || e.reconquest)) consider(e, e.x, e.y);
+    }
+    return best;
+}
+function updateFleetShips() {
+    if (resolving) return;
+    if (gameState !== STATE.ROAMING && gameState !== STATE.BATTLE) return;
+    syncFleetShips(false);
+    for (const fs of fleetShips) {
+        if (fs.hp <= 0) continue;
+        const target = nearestFleetTarget(fs);
+        let tx, ty;
+        if (target) {
+            tx = target.__port ? portBattle.x : target.x;
+            ty = target.__port ? portBattle.y : target.y;
+        } else if (gameState === STATE.ROAMING) {
+            const i = fleetShips.indexOf(fs);
+            tx = player.gX + Math.cos(i * 2.1 + 0.6) * 150;
+            ty = player.gY + Math.sin(i * 2.1 + 0.6) * 150;
+        } else { tx = player.gX + 120; ty = player.gY + 120; }
+        const d = dist(fs.x, fs.y, tx, ty);
+        const want = Math.atan2(tx - fs.x, -(ty - fs.y));
+        turnToward(fs, want, 0.06);
+        const spd = target ? 1.6 : 1.4;
+        if (d > 90) { fs.x += Math.sin(fs.angle) * spd; fs.y += -Math.cos(fs.angle) * spd; }
+        if (target && fs.reload-- <= 0 && d < 450) {
+            const a = Math.atan2(tx - fs.x, -(ty - fs.y));
+            projectiles.push({ x: fs.x, y: fs.y, vx: Math.sin(a) * 7, vy: -Math.cos(a) * 7, life: 60, hostile: false, npc: true, target });
+            fs.reload = 80 + Math.random() * 40; sfx('cannon');
+        }
+    }
+    fleetShips = fleetShips.filter(fs => fs.hp > 0);
+}
+const PORT_BATTLE_STATS = {
+    small: { hp: 2000, mortar: 0,  defMin: 3, defMax: 5, defPool: ['normal','balandra','corbeta','canonero'], defMed: 1 },
+    med:   { hp: 3000, mortar: 10, defMin: 4, defMax: 6, defPool: ['normal','balandra','corbeta','canonero','med','bergantin','goleta','carabela'], defMed: 0 },
+    big:   { hp: 5000, mortar: 20, defMin: 4, defMax: 6, defPool: ['big','galeon','fragata','med','bergantin','goleta','carabela'], defMed: 0 },
+};
+function portBattleSizeName(t) { return t === 'small' ? 'Pequeño' : t === 'med' ? 'Mediano' : 'Grande'; }
 let floatChests = [], whirlpools = [], castaways = [];
 function getPortRep(name) { const v = portRep[name]; return Number.isFinite(v) ? v : 50; }
 function captainRank() {
@@ -881,9 +975,11 @@ const player = {
     upgrades: { sails: 0, hull: 0, cannons: 0, blades: 0, resistance: 0, frontCannon: false, rearCannon: false },
     ownedSkins: ['original'],
     equippedSkin: 'original',
-    repairKits: 0
+    repairKits: 0,
+    ammo: 50 // balas de canon (max 999)
 };
 let repairKitCD = 0; // frames de enfriamiento del kit (15 s = 900)
+const AMMO_MAX = 999, AMMO_PRICE = 50; // balas de canon: max 999, 50G c/u
 const maxSpeed = () => player.baseMaxSpeed + player.upgrades.sails * 0.4;
 
 // === MAPA FIJO ===
@@ -958,7 +1054,7 @@ function saveGame(silent) {
     const savedTreasures = treasureSites.filter(t => t.active && !t.missionLoot);
     const d = { gold: developerMode && Number.isFinite(developerBaseGold) ? developerBaseGold : player.inventory.gold, rum: player.inventory.rum, spawnX: player.savedPos.x, spawnY: player.savedPos.y,
         port: player.spawnPort, upgrades: player.upgrades, maps: player.mapCount, treasures: savedTreasures, wrecks: wrecks, rumor: rumorMark, visited: visitedPorts, mission: null,
-        bounty: bounty, ownedSkins: player.ownedSkins, equippedSkin: player.equippedSkin, krakenEvent: krakenEventActive, krakenWins: krakenWins, repairKits: player.repairKits, captainRep: captainRep, portRep: portRep };
+        bounty: bounty, ownedSkins: player.ownedSkins, equippedSkin: player.equippedSkin, krakenEvent: krakenEventActive, krakenWins: krakenWins, repairKits: player.repairKits, captainRep: captainRep, portRep: portRep, ammo: player.ammo, conquered: conqueredPorts, reconquest: reconquest, fleet: fleet };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) {}
     if (!silent) showMsg("¡CHECKPOINT GUARDADO!", "#2ecc71");
 }
@@ -989,6 +1085,10 @@ function loadGame() {
     player.equippedSkin = (d.equippedSkin && player.ownedSkins.includes(d.equippedSkin)) ? d.equippedSkin : 'original';
     krakenEventActive = !!d.krakenEvent; krakenWins = n(d.krakenWins, 0);
     player.repairKits = Math.max(0, Math.min(3, n(d.repairKits, 0)));
+    player.ammo = Math.max(0, Math.min(AMMO_MAX, n(d.ammo, 50)));
+    conqueredPorts = (d.conquered && typeof d.conquered === 'object') ? d.conquered : {};
+    reconquest = (d.reconquest && typeof d.reconquest === 'object') ? d.reconquest : {};
+    fleet = Array.isArray(d.fleet) ? d.fleet.filter(f => f && SHIP_SKINS.some(sk => sk.id === f.skinId) && (f.order === 'follow' || f.order === 'reinforce')) : [];
     captainRep = Math.max(0, Math.min(100, n(d.captainRep, 20)));
     portRep = (d.portRep && typeof d.portRep === 'object') ? d.portRep : {};
     if (d.bounty && d.bounty.timer > 0) {
@@ -1481,6 +1581,13 @@ function drawFullMap() {
         const mx = cx + p.x * scale, my = cy + p.y * scale, key = PORT_SPR[p.type] || 'portMed';
         drawMapSprite(mapCtx, key, mx, my, 22 / z, 0, false);
         mapCtx.fillStyle = "#bdc3c7"; mapCtx.font = `${10 / z}px monospace`; mapCtx.textAlign = "center"; mapCtx.fillText(p.name, mx, my - 15 / z);
+        if (conqueredPorts[p.name]) {
+            const blink = reconquest[p.name] ? (Math.sin(gameTime * 4) > 0 ? 1 : 0.25) : 1;
+            mapCtx.save(); mapCtx.globalAlpha = blink;
+            mapCtx.font = `${16 / z}px Arial`; mapCtx.textAlign = "center";
+            mapCtx.fillText(reconquest[p.name] ? '⚠️🏴‍☠️' : '🏴‍☠️', mx, my + 26 / z);
+            mapCtx.restore();
+        }
     });
     islands.forEach(i => drawMapSprite(mapCtx, 'island', cx + i.x * scale, cy + i.y * scale, 23 / z));
     treasureSites.forEach(t => {
@@ -1776,6 +1883,7 @@ function startBattle(e) {
     player.isSailing = false; ui.anchorBtn.classList.remove('sailing'); ui.actionBtn.style.display = 'none'; currentAction = null;
     projectiles = []; sinkingEnemy = null;
     battleEnemy = { ...e, x: 100000, y: 99600, angle: Math.PI, reload: 60, bai: e.type === 'normal' ? 'flee' : 'fight', baiTimer: 300, orbitDir: Math.random() < 0.5 ? 1 : -1, bounceX: 0, bounceY: 0 };
+    fleetShips = fleet.filter(f => f.order === 'follow').map((f, i) => spawnFleetShip(f, 100000 + Math.cos(i * 2.1) * 200, 100000 + Math.sin(i * 2.1) * 200));
     enemies = [battleEnemy]; ui.fireControls.style.display = 'flex'; showMsg("¡A LAS ARMAS!", "#e74c3c");
     ui.btnShootF.style.visibility = player.upgrades.frontCannon ? 'visible' : 'hidden';
     ui.btnShootB.style.visibility = player.upgrades.rearCannon ? 'visible' : 'hidden';
@@ -1854,12 +1962,131 @@ function endBattle(win, escaped, whoEscaped, gold = 0, rum = 0, maps = 0, winMsg
     btn.onclick = () => {
         if (win || escaped) { player.gX = player.savedPosBattle.x; player.gY = player.savedPosBattle.y; }
         else { player.gX = player.savedPos.x; player.gY = player.savedPos.y; player.speed = 0; player.isSailing = false; ui.anchorBtn.classList.remove('sailing'); }
-        enemies = []; rocks = []; islands = []; projectiles = []; roamingSinkingShips = []; sinkingEnemy = null; battleEnemy = null; player.bounceX = 0; player.bounceY = 0; resolving = false;
+        enemies = []; rocks = []; islands = []; projectiles = []; roamingSinkingShips = []; sinkingEnemy = null; battleEnemy = null; portBattle = null; fleetShips = []; player.bounceX = 0; player.bounceY = 0; resolving = false;
         keys.Left = keys.Right = false;
         gameState = STATE.ROAMING; ui.resultScreen.classList.remove('visible'); ui.controls.style.display = 'flex'; playDayNightMusic();
     };
 }
 
+
+// ============ BATALLA DE PUERTOS 0.9.0 ============
+function startPortBattle(port, mode) {
+    if (!port || port.type === 'home') { renderPortMenu('attack', 'No puedes atacar tu puerto base.', '#e74c3c'); return; }
+    if (gameState !== STATE.PORT) return;
+    const st = PORT_BATTLE_STATS[port.type] || PORT_BATTLE_STATS.med;
+    // Atacar un puerto enfada a ese puerto (puede activar orden de busqueda si la rep cae < 20)
+    addPortRep(port.name, mode === 'conquer' ? -30 : -20, true);
+    player.savedPosBattle = { x: player.gX, y: player.gY };
+    gameState = STATE.BATTLE;
+    lastBattleType = 'port';
+    player.gX = 100000; player.gY = 100000; player.angle = 0; player.speed = 0.5;
+    player.isSailing = false; ui.anchorBtn.classList.remove('sailing'); ui.actionBtn.style.display = 'none'; currentAction = null;
+    projectiles = []; sinkingEnemy = null; battleEnemy = null;
+    // Defensores segun tamano
+    const n = st.defMin + Math.floor(Math.random() * (st.defMax - st.defMin + 1));
+    enemies = [];
+    for (let i = 0; i < n; i++) {
+        let t;
+        if (port.type === 'small' && i === 0) t = 'med';
+        else t = st.defPool[Math.floor(Math.random() * st.defPool.length)];
+        const d = shipDef(t);
+        const a = Math.random() * Math.PI * 2, dd = 500 + Math.random() * 500;
+        enemies.push({ type: t, x: 100000 + Math.cos(a) * dd, y: 99400 + Math.sin(a) * dd, angle: Math.random() * Math.PI * 2, hp: d.hp, maxHp: d.hp, size: d.size, speed: d.speed, ai: 'approach', reload: 60 + Math.random() * 60, orbitDir: Math.random() < 0.5 ? 1 : -1, bounty: false });
+    }
+    portBattle = { port, mode, hp: st.hp, maxHp: st.hp, size: port.type, mortarTimer: 0, x: 100000, y: 99400 };
+    fleetShips = fleet.map((f, i) => spawnFleetShip(f, 100000 + Math.cos(i * 2.1) * 200, 100000 + Math.sin(i * 2.1) * 200));
+    ui.fireControls.style.display = 'flex';
+    ui.btnShootF.style.visibility = player.upgrades.frontCannon ? 'visible' : 'hidden';
+    ui.btnShootB.style.visibility = player.upgrades.rearCannon ? 'visible' : 'hidden';
+    gameState = STATE.BATTLE;
+    showMsg(mode === 'conquer' ? '🏴‍☠️ ¡A CONQUISTAR ' + port.name.toUpperCase() + '!' : '⚔️ ¡ATAQUE A ' + port.name.toUpperCase() + '!', '#e74c3c');
+    sfx('cannon');
+}
+function endPortBattle(win) {
+    if (!portBattle) return;
+    const pb = portBattle; portBattle = null;
+    const size = pb.size;
+    if (!win) { playerDefeat(); return; }
+    // Recompensas segun tamano
+    let gold, rum, maps = 0;
+    if (size === 'small') { gold = 500 + Math.floor(Math.random() * 1000); rum = 5 + Math.floor(Math.random() * 10); }
+    else if (size === 'med') { gold = 1000 + Math.floor(Math.random() * 2000); rum = 10 + Math.floor(Math.random() * 15); }
+    else { gold = 2000 + Math.floor(Math.random() * 3000); rum = 20 + Math.floor(Math.random() * 20); maps = 1 + Math.floor(Math.random() * 2); }
+    addCaptainRep(5, true);
+    let msg = pb.mode === 'conquer' ? '🏴‍☠️ ¡PUERTO CONQUISTADO!' : '⚔️ ¡PUERTO SAQUEADO!';
+    if (pb.mode === 'conquer') {
+        conqueredPorts[pb.port.name] = { since: Date.now() };
+        saveGame(true);
+    }
+    endBattle(true, false, null, gold, rum, maps, msg);
+}
+function startReconquest(portName) {
+    if (reconquest[portName] || !conqueredPorts[portName]) return;
+    const port = ports.find(p => p.name === portName);
+    if (!port) return;
+    reconquest[portName] = true;
+    // Flota enemiga junto al puerto (3-5 barcos segun tamano)
+    const st = PORT_BATTLE_STATS[port.type] || PORT_BATTLE_STATS.med;
+    const n = st.defMin + Math.floor(Math.random() * (st.defMax - st.defMin + 1));
+    for (let i = 0; i < n; i++) {
+        const t = st.defPool[Math.floor(Math.random() * st.defPool.length)];
+        const d = shipDef(t);
+        const a = Math.random() * Math.PI * 2, dd = 300 + Math.random() * 500;
+        enemies.push({ type: t, x: port.x + Math.cos(a) * dd, y: port.y + Math.sin(a) * dd, angle: Math.random() * Math.PI * 2, hp: d.hp, maxHp: d.hp, size: d.size, speed: d.speed, ai: 'approach', reload: 60 + Math.random() * 60, orbitDir: Math.random() < 0.5 ? 1 : -1, bounty: false, reconquest: portName });
+    }
+    showMsg('⚠️ ¡' + portName + ' está en RECONQUISTA! Ve y hunde su flota para mantenerlo.', '#e74c3c');
+    sfx('cannon'); saveGame(true);
+}
+function updatePortBattle() {
+    if (!portBattle || gameState !== STATE.BATTLE) return;
+    const pb = portBattle;
+    // Defensores: se acercan al jugador y disparan
+    for (const e of enemies) {
+        if (e.hp <= 0) continue;
+        const dToP = dist(e.x, e.y, player.gX, player.gY);
+        const toP = Math.atan2(player.gX - e.x, -(player.gY - e.y));
+        let targetAngle = toP;
+        if (dToP < 220) targetAngle = toP + (e.orbitDir || 1) * 1.5;
+        turnToward(e, targetAngle, 0.05);
+        const spd = e.speed * Math.max(0.4, e.hp / e.maxHp);
+        e.x += Math.sin(e.angle) * spd; e.y += -Math.cos(e.angle) * spd;
+        if (e.bounceX || e.bounceY) { e.bounceX *= 0.82; e.bounceY *= 0.82; if (Math.hypot(e.bounceX, e.bounceY) < 0.05) e.bounceX = e.bounceY = 0; }
+        combatFireAtPlayer(e);
+        // Choque con el jugador (embestida)
+        if (dToP < 58) {
+            const a = dToP > 0.001 ? Math.atan2(e.y - player.gY, e.x - player.gX) : 0;
+            const overlap = 58 - dToP + 12;
+            player.gX -= Math.cos(a) * (overlap * 0.5); player.gY -= Math.sin(a) * (overlap * 0.5);
+            e.x += Math.cos(a) * (overlap * 0.5); e.y += Math.sin(a) * (overlap * 0.5);
+            player.bounceX = -Math.cos(a) * 3.8; player.bounceY = -Math.sin(a) * 3.8;
+            e.bounceX = Math.cos(a) * 3.8; e.bounceY = Math.sin(a) * 3.8;
+            player.speed = -0.5;
+            if (!e.ramCD) {
+                e.ramCD = 35; vibrate(100); sfx('hit');
+                player.hp -= Math.max(0, 10 - 2 * (player.upgrades.resistance || 0));
+                e.hp -= 7 + (playerBowHits(e.x, e.y) ? 7 * (player.upgrades.blades || 0) : 0);
+                if (player.hp <= 0 && !resolving) { triggerSinking(false); return; }
+            }
+        }
+        if (e.ramCD) e.ramCD--;
+    }
+    // Mortero del puerto (mediano y grande): dispara cada 5 segundos
+    const st = PORT_BATTLE_STATS[pb.size];
+    if (st.mortar > 0) {
+        pb.mortarTimer++;
+        if (pb.mortarTimer >= 300) {
+            pb.mortarTimer = 0;
+            const a = Math.atan2(player.gX - pb.x, -(player.gY - pb.y));
+            projectiles.push({ x: pb.x, y: pb.y, vx: Math.sin(a) * 6, vy: -Math.cos(a) * 6, life: 90, hostile: true, damage: st.mortar });
+            sfx('cannon'); showMsg('💣 ¡Mortero del puerto!', '#e67e22');
+        }
+    }
+    // Victoria: puerto destruido
+    if (pb.hp <= 0) {
+        spawnExplosion(pb.x, pb.y, '#e74c3c'); sfx('sink');
+        endPortBattle(true);
+    }
+}
 
 // ============ EL KRAKEN ============
 function makeKrakenTentacle(a) {
@@ -2174,6 +2401,9 @@ function renderPortMenu(screen, msg, col) {
         h += say("") + completeBtn('main') + `<div class="port-option" onclick="talkDialog()"><span>🗣️ Hablar</span></div>
             <div class="port-option" onclick="renderPortMenu('tavern')"><span>🍺 Taberna</span></div>
             <div class="port-option" onclick="renderPortMenu('shipyard')"><span>🛠️ Astillero</span></div>
+            <div class="port-option" onclick="renderPortMenu('armory')"><span>💣 Armería</span><span>${player.ammo}/${AMMO_MAX}</span></div>
+            <div class="port-option" onclick="renderPortMenu('attack')"><span>⚔️ Atacar puerto</span></div>
+            <div class="port-option" onclick="renderPortMenu('fleet')"><span>⚓ Flota</span><span>${fleet.length} barco(s)</span></div>
             <div class="port-option" onclick="restInPort()"><span>🛌 Descansar (guardar)</span></div>
             <div class="port-option active" onclick="exitPort()"><span>⛵ ZARPAR</span></div>`;
     } else if (screen === 'tavern') {
@@ -2198,6 +2428,46 @@ function renderPortMenu(screen, msg, col) {
             offeredMissions.forEach((m, i) => { h += `<div class="port-option" onclick="acceptMission(${i})"><span>📜 ${missionText(m)}</span><span>${m.reward}G</span></div>`; });
         }
         h += `<div class="port-option active" onclick="renderPortMenu('main')"><span>🔙 Volver</span></div>`;
+    } else if (screen === 'armory') {
+        h += say('"¿Balas? Tengo las mejores."') + `<div class="npc-text">💣 Balas de cañón: ${player.ammo}/${AMMO_MAX} &nbsp;&nbsp; Precio: ${AMMO_PRICE}G c/u</div>`
+            + `<div class="port-option" onclick="buyAmmo(1)"><span>💣 Comprar 1 bala</span><span>${AMMO_PRICE}G</span></div>`
+            + `<div class="port-option" onclick="buyAmmo(10)"><span>💣 Comprar 10 balas</span><span>${AMMO_PRICE * 10}G</span></div>`
+            + `<div class="port-option" onclick="buyAmmo(${AMMO_MAX})"><span>💣 Llenar hasta ${AMMO_MAX}</span><span>${Math.max(0, AMMO_MAX - player.ammo) * AMMO_PRICE}G</span></div>`
+            + `<div class="port-option active" onclick="renderPortMenu('main')"><span>🔙 Volver</span></div>`;
+    } else if (screen === 'fleet') {
+        const owned = SHIP_SKINS.filter(sk => player.ownedSkins.includes(sk.id) && sk.id !== player.equippedSkin);
+        h += say('"Tu flota, capitán. Las skins que tienes pueden navegar contigo."');
+        if (owned.length === 0) {
+            h += `<div class="npc-text">No tienes otras skins. Compra una en el Astillero (Cambiar estilo) para sumarla a tu flota.</div>`;
+        }
+        owned.forEach(sk => {
+            const asg = fleet.find(f => f.skinId === sk.id);
+            const thumb = `<img class="skin-thumb" src="${sk.path}" alt="" onerror="this.style.display='none'">`;
+            const info = `<div class="skin-row">${thumb}<div class="skin-info"><span>${sk.name}</span><span class="skin-rarity" style="color:${sk.color}">${sk.rarity}</span></div></div>`;
+            if (!asg) {
+                h += `<div class="port-option" style="align-items:center">${info}<span><span style="color:#2ecc71;cursor:pointer" onclick="assignFleet('${sk.id}','follow')">⚓ SEGUIR</span> &nbsp; <span style="color:#f1c40f;cursor:pointer" onclick="assignFleet('${sk.id}','reinforce')">🛡️ REFUERZO</span></span></div>`;
+            } else {
+                h += `<div class="port-option" style="align-items:center;background:#1e8449;color:#fff;border-color:#2ecc71">${info}<span>${asg.order === 'follow' ? '⚓ SIGUIENDO' : '🛡️ REFUERZO'} &nbsp; <span style="color:#f1c40f;cursor:pointer" onclick="removeFleet('${sk.id}')">❌ Quitar</span></span></div>`;
+            }
+        });
+        h += `<div class="npc-text" style="font-size:12px">SEGUIR: te acompaña siempre y entra a todas las batallas. REFUERZO: solo entra a batallas de arena (ataques y conquistas de puertos).</div>`;
+        h += `<div class="port-option active" onclick="renderPortMenu('main')"><span>🔙 Volver</span></div>`;
+    } else if (screen === 'attack') {
+        const p = currentPort;
+        const conquered = p && conqueredPorts[p.name];
+        const sizeName = p ? portBattleSizeName(p.type) : '';
+        const st = p ? (PORT_BATTLE_STATS[p.type] || PORT_BATTLE_STATS.med) : null;
+        if (!p || p.type === 'home') {
+            h += say('"Este es tu puerto base, capitán."') + `<div class="port-option active" onclick="renderPortMenu('main')"><span>🔙 Volver</span></div>`;
+        } else if (conquered) {
+            h += say('"Este puerto ya ondea tu bandera pirata. 🏴‍☠️"') + `<div class="port-option active" onclick="renderPortMenu('main')"><span>🔙 Volver</span></div>`;
+        } else {
+            h += say('"¿Atacar ' + p.name + '? Es un puerto ' + sizeName + ' (' + st.hp + ' HP)."')
+                + `<div class="port-option" onclick="startPortBattle(currentPort, 'attack')"><span>⚔️ Atacar (saquear)</span><span>${st.hp} HP</span></div>`
+                + `<div class="port-option" onclick="startPortBattle(currentPort, 'conquer')"><span>🏴‍☠️ Conquistar (tomarlo)</span><span>${st.hp} HP</span></div>`
+                + `<div class="npc-text" style="font-size:12px">Atacar baja tu reputación en este puerto. Conquistarlo te dará 100G cada 5 min.</div>`
+                + `<div class="port-option active" onclick="renderPortMenu('main')"><span>🔙 Volver</span></div>`;
+        }
     } else if (screen === 'shipyard') {
         const costRep = Math.floor((player.maxHp - player.hp) * portRepairPrice());
         const visibleTotal = SHIP_SKINS.filter(s => !s.secret || player.ownedSkins.includes(s.id)).length;
@@ -2238,6 +2508,15 @@ function useRepairKit() {
     player.repairKits--; repairKitCD = 900;
     player.hp = Math.min(player.maxHp, player.hp + 35);
     sfx('coin'); showMsg("🧰 ¡Kit usado! +35 HP", "#2ecc71"); saveGame(true);
+}
+function buyAmmo(n) {
+    if (gameState !== STATE.PORT || !currentPort) return;
+    const want = Math.min(n, AMMO_MAX - player.ammo);
+    if (want <= 0) { renderPortMenu('armory', 'Ya llevas el máximo de balas (' + AMMO_MAX + ').', '#f1c40f'); return; }
+    const cost = want * AMMO_PRICE;
+    if (player.inventory.gold < cost) { renderPortMenu('armory', 'Oro insuficiente: ' + cost + 'G por ' + want + ' balas.', '#e74c3c'); return; }
+    player.inventory.gold -= cost; player.ammo += want; sfx('coin'); saveGame(true);
+    renderPortMenu('armory', 'Compraste ' + want + ' balas de cañón. Llevas ' + player.ammo + '/' + AMMO_MAX + '.', '#2ecc71');
 }
 function buyRepairKit() {
     if (player.repairKits >= 3) return renderPortMenu('shipyard', 'Ya llevas el máximo (3 kits)', '#f39c12');
@@ -2505,6 +2784,31 @@ function update() {
     }
     gameTime += 0.05;
     if (repairKitCD > 0) repairKitCD--;
+    // Puertos conquistados: oro pasivo y riesgo de reconquista (cada 5 min)
+    if (gameState !== STATE.MENU && !resolving) {
+        conquestTimer++;
+        if (conquestTimer >= 18000) {
+            conquestTimer = 0;
+            const names = Object.keys(conqueredPorts);
+            let income = 0;
+            for (const nm of names) {
+                if (reconquest[nm]) continue; // en reconquista no genera oro
+                income += 100;
+                if (Math.random() < 0.15) startReconquest(nm);
+            }
+            if (income > 0) { player.inventory.gold += income; showMsg('🏴‍☠️ Tus puertos conquistados generan +' + income + 'G.', '#f1c40f'); }
+            saveGame(true);
+        }
+        // Fin de reconquista: ya no queda flota enemiga de ese puerto
+        for (const nm of Object.keys(reconquest)) {
+            if (!enemies.some(e => e.reconquest === nm)) {
+                delete reconquest[nm];
+                showMsg('🏴‍☠️ ¡Reconquista repelida! ' + nm + ' sigue siendo tuyo.', '#2ecc71');
+                saveGame(true);
+            }
+        }
+    }
+    updateFleetShips();
     // Boton del kit: solo con kits y vida por debajo del maximo (navegando o en batalla)
     if (ui.repairKitBtn) {
         const showKit = player.repairKits > 0 && player.hp < player.maxHp && (gameState === STATE.ROAMING || gameState === STATE.BATTLE);
@@ -2847,6 +3151,8 @@ function update() {
                 }
             }
         }
+    } else if (gameState === STATE.BATTLE && portBattle) {
+        updatePortBattle();
     } else if (gameState === STATE.BATTLE && battleEnemy) {
         const b = battleEnemy, dToP = dist(player.gX, player.gY, b.x, b.y);
         if (b.type === 'kraken') updateKraken(b, dToP);
@@ -2927,6 +3233,16 @@ function update() {
 
     projectiles.forEach(p => {
         p.x += p.vx; p.y += p.vy; p.life--;
+        if (p.hostile && (gameState === STATE.BATTLE || gameState === STATE.ROAMING)) {
+            for (const fs of fleetShips) {
+                if (fs.hp > 0 && dist(p.x, p.y, fs.x, fs.y) < 20) {
+                    fs.hp -= Math.max(1, p.damage); p.life = 0;
+                    spawnExplosion(p.x, p.y, '#7f8c8d'); sfx('hit');
+                    if (fs.hp <= 0) { spawnExplosion(fs.x, fs.y, '#e74c3c'); showMsg('💥 ¡Un barco de tu flota se hundió!', '#e74c3c'); }
+                    break;
+                }
+            }
+        }
         if (p.hostile && (gameState === STATE.BATTLE || gameState === STATE.ROAMING) && dist(p.x, p.y, player.gX, player.gY) < 18) {
             player.hp -= Math.max(1, p.damage - player.upgrades.hull); p.life = 0;
             spawnExplosion(p.x, p.y, '#7f8c8d'); vibrate(200); sfx('hit');
@@ -2934,6 +3250,24 @@ function update() {
                 if (gameState === STATE.BATTLE) triggerSinking(false);
                 else if (!resolving) { resolving = true; gameState = STATE.SINKING; showMsg("¡HUNDIDO EN COMBATE!", "#c0392b"); setTimeout(playerDefeat, 2000); }
             }
+        }
+        if (!p.hostile && !p.npc && portBattle) {
+            const pb = portBattle;
+            if (dist(p.x, p.y, pb.x, pb.y) < 110) {
+                pb.hp -= 10 + player.upgrades.cannons; p.life = 0;
+                spawnExplosion(p.x, p.y, '#7f8c8d'); sfx('hit');
+            } else {
+                for (const e of enemies) {
+                    if (e.hp <= 0) continue;
+                    if (dist(p.x, p.y, e.x, e.y) < 25) {
+                        e.hp -= 10 + player.upgrades.cannons; p.life = 0;
+                        spawnExplosion(p.x, p.y, '#7f8c8d'); sfx('hit');
+                        if (e.hp <= 0) { spawnExplosion(e.x, e.y, '#e74c3c'); sfx('sink'); }
+                        break;
+                    }
+                }
+            }
+            enemies = enemies.filter(e => e.hp > 0);
         }
         if (!p.hostile && !p.npc && battleEnemy) {
             const hitR = battleEnemy.type === 'kraken' ? KRAKEN_CFG.headR : 25;
@@ -2956,6 +3290,27 @@ function update() {
                 }
                 if (e.hp <= 0) sinkShipRoaming(e, true);
                 break;
+            }
+        }
+        if (p.npc && p.target && gameState === STATE.BATTLE) {
+            const t = p.target;
+            if (t.__port) {
+                if (!portBattle) { p.life = 0; }
+                else if (dist(p.x, p.y, portBattle.x, portBattle.y) < 110) {
+                    portBattle.hp -= 10; p.life = 0; spawnExplosion(p.x, p.y, '#7f8c8d');
+                }
+            } else if (t === battleEnemy) {
+                if (!battleEnemy) { p.life = 0; }
+                else if (dist(p.x, p.y, t.x, t.y) < 25) {
+                    t.hp -= 10; p.life = 0; spawnExplosion(p.x, p.y, '#7f8c8d');
+                    if (t.hp <= 0 && t.type !== 'kraken') triggerSinking(true);
+                }
+            } else {
+                if (!enemies.includes(t)) { p.life = 0; }
+                else if (dist(p.x, p.y, t.x, t.y) < 25) {
+                    t.hp -= 10; p.life = 0; spawnExplosion(p.x, p.y, '#7f8c8d');
+                    if (t.hp <= 0) { spawnExplosion(t.x, t.y, '#e74c3c'); enemies = enemies.filter(e => e !== t); }
+                }
             }
         }
         if (p.npc && p.target && gameState === STATE.ROAMING) {
@@ -3041,7 +3396,27 @@ function draw() {
         drawSprite(k, p.x, p.y, e.size * 3, shipDrawAngle(e.type, e.angle), 1, false, FB[k]);
         if (gameState === STATE.BATTLE) { ctx.fillStyle = "black"; ctx.fillRect(p.x - 20, p.y - 40, 40, 5); ctx.fillStyle = "red"; ctx.fillRect(p.x - 20, p.y - 40, 40 * Math.max(0, e.hp / e.maxHp), 5); }
     });
+    fleetShips.forEach(fs => {
+        const p = getScr(fs.x, fs.y);
+        if (vis(p, 100)) {
+            const k = fleetSpriteKey(fs.skinId);
+            drawSprite(k, p.x, p.y, 75, fs.angle + Math.PI, 1, false, FB[k]);
+            ctx.fillStyle = 'black'; ctx.fillRect(p.x - 20, p.y - 40, 40, 5);
+            ctx.fillStyle = '#2ecc71'; ctx.fillRect(p.x - 20, p.y - 40, 40 * Math.max(0, fs.hp / fs.maxHp), 5);
+        }
+    });
     if (gameState === STATE.BATTLE && battleEnemy && battleEnemy.type === 'kraken') drawKrakenBar(battleEnemy, W);
+    if (gameState === STATE.BATTLE && portBattle) {
+        const pb = portBattle, p = getScr(pb.x, pb.y), k = PORT_SPR[pb.port.type] || 'portMed';
+        if (vis(p, 300)) {
+            drawSprite(k, p.x, p.y, 340, 0, 1, true, FB[k]);
+            ctx.fillStyle = 'black'; ctx.fillRect(p.x - 90, p.y - 200, 180, 12);
+            ctx.fillStyle = '#e74c3c'; ctx.fillRect(p.x - 88, p.y - 198, 176 * Math.max(0, pb.hp / pb.maxHp), 8);
+            ctx.font = 'bold 15px Arial'; ctx.textAlign = 'center'; ctx.fillStyle = 'white';
+            ctx.fillText('🏴‍☠️ ' + pb.port.name + '  ' + Math.max(0, Math.ceil(pb.hp)) + ' HP', p.x, p.y - 210);
+            if (pb.mode === 'conquer') { ctx.font = '13px Arial'; ctx.fillStyle = '#f1c40f'; ctx.fillText('CONQUISTA', p.x, p.y + 190); }
+        }
+    }
     if (sinkingEnemy) { const s = sinkingEnemy, p = getScr(s.x, s.y);
         if (s.type === 'kraken' && sprites.krakenHeadDead && sprites.krakenHeadDead.complete && sprites.krakenHeadDead.naturalWidth) {
             const dw = 200 * s.scale, dh = dw * (sprites.krakenHeadDead.naturalHeight / sprites.krakenHeadDead.naturalWidth);
@@ -3149,6 +3524,9 @@ function draw() {
         ctx.fillStyle = player.inventory.rum <= 0 ? '#e74c3c' : '#e67e22';
         drawHudIcon('uiRum', rumX, 27, 20, '🍾');
         ctx.fillText(String(player.inventory.rum), rumX + 24, 43);
+        const ammoX = Math.max(150, rumX + 60);
+        ctx.fillStyle = player.ammo <= 0 ? '#e74c3c' : '#f1c40f';
+        ctx.fillText('💣' + String(player.ammo), ammoX + 24, 43);
         ctx.fillStyle = 'white';
         drawHudIcon('uiMap', 10, 52, 20, '🗺️');
         ctx.fillText(String(player.mapCount), 34, 68);
@@ -3179,7 +3557,7 @@ function draw() {
             if (Math.hypot(dx, dy) < mid - 12) { ctx.fillStyle = 'white'; ctx.font = '10px Arial'; ctx.fillText('⛈️', mid + dx - 5, mid + dy + 4); }
         }
         const inMap = (dx, dy) => Math.hypot(dx, dy) < mid - 12;
-        ports.forEach(p => { const dx = (p.x - player.gX) * scale, dy = (p.y - player.gY) * scale; if (inMap(dx, dy)) { const key = PORT_SPR[p.type] || 'portMed'; drawMapSprite(ctx, key, mid + dx, mid + dy, 15); ctx.fillStyle = "black"; ctx.font = "italic bold 8px serif"; ctx.textAlign = "center"; ctx.fillText(p.name, mid + dx, mid + dy - 10); } });
+        ports.forEach(p => { const dx = (p.x - player.gX) * scale, dy = (p.y - player.gY) * scale; if (inMap(dx, dy)) { const key = PORT_SPR[p.type] || 'portMed'; drawMapSprite(ctx, key, mid + dx, mid + dy, 15); ctx.fillStyle = "black"; ctx.font = "italic bold 8px serif"; ctx.textAlign = "center"; ctx.fillText(p.name, mid + dx, mid + dy - 10); if (conqueredPorts[p.name]) { ctx.save(); if (reconquest[p.name]) ctx.globalAlpha = Math.sin(gameTime * 4) > 0 ? 1 : 0.25; ctx.font = '12px Arial'; ctx.fillText('🏴‍☠️', mid + dx, mid + dy + 22); ctx.restore(); } } });
         treasureSites.forEach(t => {
             const dx = (t.x - player.gX) * scale, dy = (t.y - player.gY) * scale;
             if (!inMap(dx, dy)) return;
@@ -3265,6 +3643,8 @@ function draw() {
 function resetKeys() { keys.Left = keys.Right = false; }
 function fire(off) {
     if ((gameState !== STATE.BATTLE && !inOpenSeaFight()) || player.reloadTimer > 0 || resolving) return;
+    if (player.ammo <= 0) { showMsg("💣 ¡SIN BALAS DE CAÑÓN! Compra en la Armería del puerto.", "#e74c3c"); sfx('hit'); return; }
+    player.ammo--;
     const a = player.angle + off;
     projectiles.push({ x: player.gX, y: player.gY, vx: Math.sin(a) * 7, vy: -Math.cos(a) * 7, life: 50, hostile: false });
     player.reloadTimer = 60; sfx('cannon');
