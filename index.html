@@ -85,6 +85,11 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
 /* MENSAJES */
 #msg-area{position:absolute;top:15%;width:100%;text-align:center;pointer-events:none;z-index:60}
 .pop-msg{font-size:24px;font-weight:bold;color:#fff;text-shadow:2px 2px 0 #000;animation:fadeUp 4.5s forwards;margin-bottom:5px}
+/* PRIMER OFICIAL: bocadillo negro a la izquierda, debajo del HUD */
+#first-mate{position:absolute;top:64px;left:10px;max-width:72%;display:none;align-items:center;gap:8px;background:rgba(0,0,0,.88);border:2px solid #f1c40f;border-radius:12px;padding:6px 12px 6px 6px;z-index:70;pointer-events:none}
+#first-mate.visible{display:flex}
+#first-mate img{width:52px;height:52px;border-radius:8px;object-fit:cover;flex-shrink:0}
+#first-mate-text{color:#fff;font-size:15px;font-weight:bold;text-shadow:1px 1px 0 #000;line-height:1.25}
 @keyframes fadeUp{0%{opacity:1;transform:translateY(0)}55%{opacity:1;transform:translateY(-18px)}100%{opacity:0;transform:translateY(-50px)}}
 .result-content{text-align:center;color:#fff}
 .btn-ui{background:#d35400;color:#fff;border:2px solid #fff;padding:15px 40px;font-size:18px;margin-top:20px;cursor:pointer;border-radius:5px;font-weight:bold}
@@ -232,6 +237,7 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
 
 <canvas id="gameCanvas"></canvas>
 <div id="msg-area"></div>
+<div id="first-mate"><img src="images/UI/primer-oficial.png" alt="Primer oficial"><span id="first-mate-text"></span></div>
 <button id="action-btn">ACCIÓN</button>
 <button id="repair-kit-btn"><img src="images/UI/kit-de-reparacion.png" class="ui-ico" alt="" onerror="this.replaceWith('🧰')"><span id="repair-kit-txt">x0</span></button>
 
@@ -1171,6 +1177,7 @@ const ANIM_STEP = { portHome: 0.36, portSmall: 0.36, portMed: 0.36, portBig: 0.3
 let enemies = [], rocks = [], islands = [], projectiles = [], wakeParticles = [], explosions = [], wrecks = [], roamingSinkingShips = [];
 let skirmishCD = 12000; // frames hasta buscar la proxima batalla entre barcos
 let destination = null; // destino marcado en el mapa {x, y} o null
+let destNearSaid = false; // el oficial ya aviso que estamos cerca del destino
 let pendingRumor = null, rumorMark = null; // rumor en pantalla y su marca X {x, y, fake}
 let visitedPorts = []; // puertos descubiertos (bonus primera visita)
 let seagulls = [];
@@ -1673,7 +1680,7 @@ function setDestination(wx, wy, label) {
     const prefix = label ? `📍 ${label}: ` : "📍 Destino: ";
     showMsg(prefix + fmtDist(dist(player.gX, player.gY, wx, wy)), "#f1c40f");
 }
-function clearDestination() { destination = null; updateDestBtn(); drawFullMap(); }
+function clearDestination() { destination = null; destNearSaid = false; updateDestBtn(); drawFullMap(); }
 function setDestinationFromScreen(clientX, clientY) {
     const r = mapCanvas.getBoundingClientRect();
     const innerW = r.width - mapCanvas.clientLeft * 2, innerH = r.height - mapCanvas.clientTop * 2;
@@ -1836,6 +1843,15 @@ canvas.addEventListener('click', e => {
 // === UTILIDADES ===
 function dist(x1, y1, x2, y2) { return Math.hypot(x2 - x1, y2 - y1); }
 function fmtDist(d) { return d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km'; }
+let firstMateTimer = null;
+function officerSay(text) {
+    const el = $('first-mate');
+    if (!el) return;
+    $('first-mate-text').innerText = text;
+    el.classList.add('visible');
+    if (firstMateTimer) clearTimeout(firstMateTimer);
+    firstMateTimer = setTimeout(() => el.classList.remove('visible'), 4500);
+}
 function showMsg(text, color) {
     const el = document.createElement('div'); el.className = 'pop-msg'; el.innerText = text; el.style.color = color || 'white';
     $('msg-area').appendChild(el); setTimeout(() => el.remove(), 4500);
@@ -2092,7 +2108,7 @@ function startBattle(e) {
     projectiles = []; sinkingEnemy = null;
     battleEnemy = { ...e, x: 100000, y: 99600, angle: Math.PI, reload: 60, bai: (shipCat(e.type) === 'small' && shipDef(e.type).canFlee !== false) ? 'flee' : 'fight', baiTimer: 300, orbitDir: Math.random() < 0.5 ? 1 : -1, bounceX: 0, bounceY: 0 };
     fleetShips = fleet.filter(f => f.order === 'follow').map((f, i) => spawnFleetShip(f, 100000 + Math.cos(i * 2.1) * 200, 100000 + Math.sin(i * 2.1) * 200));
-    enemies = [battleEnemy]; setCannonsActive(true); showMsg("¡A LAS ARMAS!", "#e74c3c");
+    enemies = [battleEnemy]; setCannonsActive(true); officerSay("⚔️ ¡Nos atacan!");
     ui.btnShootF.style.visibility = player.upgrades.frontCannon ? 'visible' : 'hidden';
     ui.btnShootB.style.visibility = player.upgrades.rearCannon ? 'visible' : 'hidden';
     let track = 'battleSmall';
@@ -2156,7 +2172,7 @@ function endBattle(win, escaped, whoEscaped, gold = 0, rum = 0, maps = 0, winMsg
     if (lastBattleType === 'kraken') { krakenCD = CFG.cooldown * 3; krakenActive = false; krakenGrabbed = false; krakenEventActive = false; hideKrakenGrab(); } // para re-invocarlo hay que escuchar el rumor otra vez
     lastBattleType = null;
     const title = $('result-title'), loot = $('result-loot'), btn = $('btn-continue');
-    if (escaped) { title.innerText = "FIN DEL COMBATE"; title.style.color = "#3498db"; loot.innerHTML = whoEscaped === 'player' ? "HAS ESCAPADO" : "EL ENEMIGO ESCAPÓ"; }
+    if (escaped) { title.innerText = "FIN DEL COMBATE"; title.style.color = "#3498db"; loot.innerHTML = whoEscaped === 'player' ? "HAS ESCAPADO" : "EL ENEMIGO ESCAPÓ"; officerSay(whoEscaped === 'player' ? "¡Escapamos por poco!" : "¡Perdimos al enemigo!"); }
     else if (win) {
         title.innerText = winMsg || "¡VICTORIA!"; title.style.color = "#f1c40f";
         player.inventory.gold += gold; player.inventory.rum += rum;
@@ -3169,11 +3185,11 @@ function update() {
     if (gameState === STATE.ROAMING) {
         const n = isNight();
         if (n !== wasNight) {
-            wasNight = n; showMsg(n ? "🌙 CAE LA NOCHE" : "☀️ AMANECE", n ? "#9b9bff" : "#f1c40f"); playDayNightMusic();
+            wasNight = n; officerSay(n ? "🌙 Cae la noche, capitán." : "☀️ Amanece, capitán."); playDayNightMusic();
             // NOCHE DE ULTRATUMBA: al caer la noche, solo suena el sonido de ultratumba (no la música del fantasma)
             if (n && !ultratumba && Math.random() < CFG.ultratumbaP) {
                 ultratumba = true; ultratumbaTimer = CFG.ultratumbaFrames;
-                showMsg("🌫️ ¡NOCHE DE ULTRATUMBA!", "#2ecc71"); sfx('ghost');
+                officerSay("🌫️ ¡Noche de ultratumba!"); sfx('ghost');
             }
             // Al amanecer, el Fantasma se desvanece (regla general, no solo del evento)
             // La noche de ultratumba tambien termina al amanecer: es un evento de NOCHE y no
@@ -3264,7 +3280,8 @@ function update() {
         });
         if (!inRange) ui.actionBtn.style.display = 'none';
         islands.forEach(i => pushOut(i.x, i.y, i.radius - 20, i.radius - 15, -0.5));
-        if (destination && !destination.hunt && dist(player.gX, player.gY, destination.x, destination.y) < 260) { destination = null; updateDestBtn(); showMsg("📍 ¡Destino alcanzado!", "#2ecc71"); sfx('coin'); }
+        if (destination && !destination.hunt) { const dDest = dist(player.gX, player.gY, destination.x, destination.y); if (dDest < 1000 && !destNearSaid) { destNearSaid = true; officerSay("📍 Estamos cerca del destino."); } else if (dDest >= 1000) destNearSaid = false; }
+        if (destination && !destination.hunt && dist(player.gX, player.gY, destination.x, destination.y) < 260) { destination = null; destNearSaid = false; updateDestBtn(); officerSay("📍 ¡Hemos llegado!"); sfx('coin'); }
         if (rumorMark && dist(rumorMark.x, rumorMark.y, player.gX, player.gY) < 300 && !wrecks.some(w => w.state === 'uninspected' && dist(player.gX, player.gY, w.x, w.y) < 500)) { rumorMark = null; showMsg("No hay nada aquí... el rumor era falso.", "#e74c3c"); }
         rocks.forEach(r => {
             if (!pushOut(r.x, r.y, r.size - 15, r.size, -0.8)) return;
@@ -4045,7 +4062,7 @@ function fire(off) {
     hold('btn-left', 'Left'); hold('btn-right', 'Right');
     const stealBtnEl = $('btn-steal-cargo');
     if (stealBtnEl) stealBtnEl.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); stealMission(); });
-    tap(ui.anchorBtn, () => { player.isSailing = !player.isSailing; ui.anchorBtn.classList.toggle('sailing'); showMsg(player.isSailing ? "¡LEVAR ANCLAS!" : "¡LANZAR EL ANCLA!"); });
+    tap(ui.anchorBtn, () => { player.isSailing = !player.isSailing; ui.anchorBtn.classList.toggle('sailing'); officerSay(player.isSailing ? "¡Levar anclas!" : "¡Soltar el ancla!"); });
     tap(ui.btnShootL, () => fire(-1.57));
     tap(ui.btnShootR, () => fire(1.57));
     tap(ui.btnShootF, () => { if (player.upgrades.frontCannon) fire(0); });
