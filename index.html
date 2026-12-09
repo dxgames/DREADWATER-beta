@@ -595,12 +595,12 @@ function pickSpawnType(table) { let r = Math.random(); for (const [t, p] of tabl
 let captainRep = 20;
 let portRep = {}; // { nombrePuerto: 0-100 }
 let searchOrder = null; // { timer, port } orden de busqueda de la Marina Real
-// === BATALLA DE PUERTOS 0.9.0 ===
+// === BATALLA DE PUERTOS 0.8.0 ===
 let portBattle = null; // {port, mode, hp, maxHp, size, mortarTimer, x, y}
 let conqueredPorts = {}; // nombre -> {since} puertos conquistados (bandera pirata, oro pasivo)
 let reconquest = {}; // nombre -> true, puerto conquistado en modo reconquista
 let conquestTimer = 0; // frames hasta el proximo ciclo de oro pasivo / reconquista (5 min = 18000)
-// === FLOTA 0.9.0 ===
+// === FLOTA 0.8.0 ===
 let fleet = []; // {skinId, order} order: 'follow' (seguir) | 'reinforce' (refuerzo)
 let fleetShips = []; // entidades activas {skinId, order, hp, maxHp, x, y, angle, reload}
 const FLEET_HP = 150;
@@ -1821,7 +1821,7 @@ function updateProceduralSpawns() {
     // LIMPIEZA: el Cazador te pierde si sale del radar; el Fantasma nunca se va
     const hunter = enemies.find(e => e.type === 'hunter');
     if (hunter && !hunter.bounty && dist(player.gX, player.gY, hunter.x, hunter.y) > CFG.radar) { hunterCD = CFG.cooldown; showMsg("El Cazador te perdió de vista", "#3498db"); updateCombatMusic(); }
-    enemies = enemies.filter(e => e.type === 'ghost' || e.huntTarget || e.bounty || dist(player.gX, player.gY, e.x, e.y) < (e.type === 'hunter' ? CFG.radar : 5000));
+    enemies = enemies.filter(e => e.type === 'ghost' || e.huntTarget || e.bounty || e.reconquest || dist(player.gX, player.gY, e.x, e.y) < (e.type === 'hunter' ? CFG.radar : 5000));
     rocks = rocks.filter(r => dist(player.gX, player.gY, r.x, r.y) < 4000);
     floatChests = floatChests.filter(c => c.active && dist(player.gX, player.gY, c.x, c.y) < 5000);
     castaways = castaways.filter(c => c.active && dist(player.gX, player.gY, c.x, c.y) < 5000);
@@ -1890,7 +1890,7 @@ function inOpenSeaFight() {
 function canJoinFight(e) {
     return openSeaFighters().filter(x => x !== e).length < 2;
 }
-function battleTrackFor(type) { return type === 'big' ? 'battleBig' : type === 'med' ? 'battleMed' : 'battleSmall'; }
+function battleTrackFor(type) { const c = shipCat(type); return c === 'big' ? 'battleBig' : c === 'med' ? 'battleMed' : 'battleSmall'; }
 // Música de combate en mar abierto: suena la del barco que te ataca; si la pelea
 // es de tres, la difícil; si es de dos, la normal de ese barco. El Fantasma y el
 // Cazador mandan su propia música cuando aparecen.
@@ -1956,7 +1956,7 @@ function startBattle(e) {
     player.gX = 100000; player.gY = 100000; player.angle = 0; player.speed = 0.5;
     player.isSailing = false; ui.anchorBtn.classList.remove('sailing'); ui.actionBtn.style.display = 'none'; currentAction = null;
     projectiles = []; sinkingEnemy = null;
-    battleEnemy = { ...e, x: 100000, y: 99600, angle: Math.PI, reload: 60, bai: e.type === 'normal' ? 'flee' : 'fight', baiTimer: 300, orbitDir: Math.random() < 0.5 ? 1 : -1, bounceX: 0, bounceY: 0 };
+    battleEnemy = { ...e, x: 100000, y: 99600, angle: Math.PI, reload: 60, bai: (shipCat(e.type) === 'small' && shipDef(e.type).canFlee !== false) ? 'flee' : 'fight', baiTimer: 300, orbitDir: Math.random() < 0.5 ? 1 : -1, bounceX: 0, bounceY: 0 };
     fleetShips = fleet.filter(f => f.order === 'follow').map((f, i) => spawnFleetShip(f, 100000 + Math.cos(i * 2.1) * 200, 100000 + Math.sin(i * 2.1) * 200));
     enemies = [battleEnemy]; ui.fireControls.style.display = 'flex'; showMsg("¡A LAS ARMAS!", "#e74c3c");
     ui.btnShootF.style.visibility = player.upgrades.frontCannon ? 'visible' : 'hidden';
@@ -1995,9 +1995,7 @@ function triggerSinking(win) {
         }
     }
     else if (t === 'hunter') { gold = 2000; rum = Math.floor(Math.random() * 11) + 10; maps = 1; }
-    else if (t === 'big') { gold = 150; rum = Math.floor(Math.random() * 6) + 5; if (Math.random() < 0.1) maps = 1; }
-    else if (t === 'med') { gold = 100; rum = Math.floor(Math.random() * 5) + 1; if (Math.random() < 0.05) maps = 1; }
-    else { gold = 50; rum = Math.floor(Math.random() * 3) + 1; if (Math.random() < 0.01) maps = 1; }
+    else { const sd = shipDef(t); gold = sd.gold; rum = Math.floor(Math.random() * (sd.rum[1] - sd.rum[0] + 1)) + sd.rum[0]; if (Math.random() < sd.mapP) maps = 1; }
     if (maps > 0) { player.mapCount += maps; showMsg("¡MAPA ENCONTRADO!", "#9b59b6"); }
     battleEnemy = null; enemies = [];
     setTimeout(() => endBattle(true, false, null, gold, rum, maps, msg), 3000);
@@ -2016,7 +2014,7 @@ function playerDefeat() {
     endBattle(false, false);
 }
 
-function endBattle(win, escaped, whoEscaped, gold = 0, rum = 0, maps = 0, winMsg = "") {
+function endBattle(win, escaped, whoEscaped, gold = 0, rum = 0, maps = 0, winMsg = "", returnPort = null) {
     gameState = STATE.PORT; ui.controls.style.display = 'none'; ui.fireControls.style.display = 'none';
     ui.resultScreen.classList.add('visible'); playMusic(null);
     if (lastBattleType === 'ghost') ghostCD = CFG.cooldown;      // enfriamiento de 5 min
@@ -2034,24 +2032,46 @@ function endBattle(win, escaped, whoEscaped, gold = 0, rum = 0, maps = 0, winMsg
         loot.innerHTML = `Barco hundido.<br>Pierdes todas tus mejoras<br>y ${lostGold} de oro.<br>Regresas a tu último puerto.`;
     }
     btn.onclick = () => {
-        // Como cualquier batalla de arena: al terminar te deja donde estabas (savedPosBattle).
-        if (win || escaped) { player.gX = player.savedPosBattle.x; player.gY = player.savedPosBattle.y; }
-        else { player.gX = player.savedPos.x; player.gY = player.savedPos.y; player.speed = 0; player.isSailing = false; ui.anchorBtn.classList.remove('sailing'); }
-        enemies = []; rocks = []; islands = []; projectiles = []; roamingSinkingShips = []; sinkingEnemy = null; battleEnemy = null; portBattle = null; fleetShips = []; player.bounceX = 0; player.bounceY = 0; resolving = false;
+        // Como cualquier batalla de arena: sales del lugar de batalla y vuelves a tu posición previa (o al puerto atacado/conquistado).
+        if (win || escaped) {
+            player.gX = player.savedPosBattle.x;
+            player.gY = player.savedPosBattle.y;
+            if (returnPort && dist(player.gX, player.gY, returnPort.x, returnPort.y) > returnPort.radius + 80) {
+                player.gX = returnPort.x + returnPort.radius + 20;
+                player.gY = returnPort.y;
+            }
+        } else {
+            player.gX = player.savedPos.x;
+            player.gY = player.savedPos.y;
+        }
+        player.speed = 0; player.isSailing = false; player.bounceX = 0; player.bounceY = 0;
+        ui.anchorBtn.classList.remove('sailing');
+        enemies = []; rocks = []; islands = []; projectiles = []; roamingSinkingShips = []; sinkingEnemy = null; battleEnemy = null; portBattle = null; fleetShips = []; resolving = false;
         keys.Left = keys.Right = false;
-        gameState = STATE.ROAMING; ui.resultScreen.classList.remove('visible'); ui.controls.style.display = 'flex'; playDayNightMusic();
+        ui.resultScreen.classList.remove('visible');
+        if (win && returnPort) {
+            playDayNightMusic();
+            enterPort(returnPort);
+        } else {
+            gameState = STATE.ROAMING;
+            ui.controls.style.display = 'flex';
+            playDayNightMusic();
+        }
     };
 }
 
 
-// ============ BATALLA DE PUERTOS 0.9.0 ============
+// ============ BATALLA DE PUERTOS 0.8.0 ============
 function startPortBattle(port, mode) {
     if (!port || port.type === 'home') { renderPortMenu('attack', 'No puedes atacar tu puerto base.', '#e74c3c'); return; }
     if (gameState !== STATE.PORT) return;
+    ui.portScreen.classList.remove('visible');
+    closeDialog();
     const st = PORT_BATTLE_STATS[port.type] || PORT_BATTLE_STATS.med;
     // Atacar un puerto enfada a ese puerto (puede activar orden de busqueda si la rep cae < 20)
     addPortRep(port.name, mode === 'conquer' ? -30 : -20, true);
     player.savedPosBattle = { x: player.gX, y: player.gY };
+    resolving = false;
     gameState = STATE.BATTLE;
     lastBattleType = 'port';
     player.gX = 100000; player.gY = 100000; player.angle = 0; player.speed = 0.5;
@@ -2067,20 +2087,23 @@ function startPortBattle(port, mode) {
         else t = st.defPool[Math.floor(Math.random() * st.defPool.length)];
         const d = shipDef(t);
         const a = Math.random() * Math.PI * 2, dd = 500 + Math.random() * 500;
-        enemies.push({ type: t, x: 100000 + Math.cos(a) * dd, y: 99400 + Math.sin(a) * dd, angle: Math.random() * Math.PI * 2, hp: d.hp, maxHp: d.hp, size: d.size, speed: d.speed, ai: 'approach', reload: 60 + Math.random() * 60, orbitDir: Math.random() < 0.5 ? 1 : -1, bounty: false });
+        enemies.push({ type: t, x: 100000 + Math.cos(a) * dd, y: 99400 + Math.sin(a) * dd, angle: Math.random() * Math.PI * 2, hp: d.hp, maxHp: d.hp, size: d.size, speed: d.speed, canFlee: false, ai: 'approach', reload: 60 + Math.random() * 60, orbitDir: Math.random() < 0.5 ? 1 : -1, bounty: false });
     }
     portBattle = { port, mode, hp: st.hp, maxHp: st.hp, size: port.type, mortarTimer: 0, x: 100000, y: 99400 };
     fleetShips = fleet.map((f, i) => spawnFleetShip(f, 100000 + Math.cos(i * 2.1) * 200, 100000 + Math.sin(i * 2.1) * 200));
+    ui.controls.style.display = 'flex';
     ui.fireControls.style.display = 'flex';
     ui.btnShootF.style.visibility = player.upgrades.frontCannon ? 'visible' : 'hidden';
     ui.btnShootB.style.visibility = player.upgrades.rearCannon ? 'visible' : 'hidden';
-    gameState = STATE.BATTLE;
+    playMusic(port.type === 'big' ? 'battleBig' : port.type === 'med' ? 'battleMed' : 'battleSmall');
     showMsg(mode === 'conquer' ? '🏴‍☠️ ¡A CONQUISTAR ' + port.name.toUpperCase() + '!' : '⚔️ ¡ATAQUE A ' + port.name.toUpperCase() + '!', '#e74c3c');
     sfx('cannon');
 }
 function endPortBattle(win) {
-    if (!portBattle) return;
+    if (!portBattle || resolving) return;
+    resolving = true;
     const pb = portBattle; portBattle = null;
+    ui.fireControls.style.display = 'none';
     const size = pb.size;
     if (!win) { playerDefeat(); return; }
     // Recompensas segun tamano
@@ -2094,7 +2117,7 @@ function endPortBattle(win) {
         conqueredPorts[pb.port.name] = { since: Date.now() };
         saveGame(true);
     }
-    endBattle(true, false, null, gold, rum, maps, msg);
+    endBattle(true, false, null, gold, rum, maps, msg, pb.port);
 }
 function startReconquest(portName) {
     if (reconquest[portName] || !conqueredPorts[portName]) return;
@@ -2116,22 +2139,40 @@ function startReconquest(portName) {
 function updatePortBattle() {
     if (!portBattle || gameState !== STATE.BATTLE) return;
     const pb = portBattle;
-    // Defensores: se acercan al jugador y disparan
+    pushOut(pb.x, pb.y, 115, 118, -0.3);
+    // Defensores: comportamiento según el tamaño/categoría del barco
     for (const e of enemies) {
         if (e.hp <= 0) continue;
         const dToP = dist(e.x, e.y, player.gX, player.gY);
         const toP = Math.atan2(player.gX - e.x, -(player.gY - e.y));
+        const cat = shipCat(e.type);
         let targetAngle = toP;
-        if (dToP < 220) targetAngle = toP + (e.orbitDir || 1) * 1.5;
+        let spd = e.speed * Math.max(0.4, e.hp / e.maxHp);
+        if (cat === 'small') {
+            if (e.type === 'canonero') {
+                if (dToP < 185) targetAngle = toP + (e.orbitDir || 1) * 1.5;
+            } else {
+                if (dToP < 210) targetAngle = toP + (e.orbitDir || 1) * 1.45 + Math.sin(gameTime * 0.35) * 0.3;
+                spd *= 1.1;
+            }
+        } else if (cat === 'med') {
+            if (dToP < 210) targetAngle = toP + (e.orbitDir || 1) * 1.55;
+        } else {
+            const innerR = (e.type === 'acorazado' || e.type === 'galeon') ? 170 : 150;
+            const outerR = (e.type === 'acorazado' || e.type === 'galeon') ? 310 : 280;
+            if (dToP < innerR) targetAngle = toP + (e.orbitDir || 1) * 2.12;
+            else if (dToP < outerR) targetAngle = toP + (e.orbitDir || 1) * 1.62;
+        }
         turnToward(e, targetAngle, 0.05);
-        const spd = e.speed * Math.max(0.4, e.hp / e.maxHp);
-        e.x += Math.sin(e.angle) * spd; e.y += -Math.cos(e.angle) * spd;
+        e.x += Math.sin(e.angle) * spd + (e.bounceX || 0);
+        e.y += -Math.cos(e.angle) * spd + (e.bounceY || 0);
         if (e.bounceX || e.bounceY) { e.bounceX *= 0.82; e.bounceY *= 0.82; if (Math.hypot(e.bounceX, e.bounceY) < 0.05) e.bounceX = e.bounceY = 0; }
         combatFireAtPlayer(e);
-        // Choque con el jugador (embestida)
-        if (dToP < 58) {
+        // Choque con el jugador (embestida según tamaño del barco)
+        const hitR = 32 + (e.size || 25);
+        if (dToP < hitR) {
             const a = dToP > 0.001 ? Math.atan2(e.y - player.gY, e.x - player.gX) : 0;
-            const overlap = 58 - dToP + 12;
+            const overlap = hitR - dToP + 12;
             player.gX -= Math.cos(a) * (overlap * 0.5); player.gY -= Math.sin(a) * (overlap * 0.5);
             e.x += Math.cos(a) * (overlap * 0.5); e.y += Math.sin(a) * (overlap * 0.5);
             player.bounceX = -Math.cos(a) * 3.8; player.bounceY = -Math.sin(a) * 3.8;
@@ -2769,10 +2810,11 @@ function inspectWreck(w) {
     if (roll < 0.2) {
         // ¡TRAMPA! El barco es el mismo que se hundió, pero dañado (la mitad de vida)
         const type = w.type || (Math.random() < 0.6 ? 'normal' : 'med');
-        const maxHp = type === 'big' ? 150 : type === 'med' ? 100 : 50;
-        const hp = Math.max(1, Math.floor(maxHp * 0.5)), size = type === 'big' ? 30 : type === 'med' ? 25 : 20, spd = type === 'big' ? 1.0 : type === 'med' ? 1.2 : 0.8;
+        const sd = shipDef(type);
+        const maxHp = sd.hp;
+        const hp = Math.max(1, Math.floor(maxHp * 0.5)), size = sd.size, spd = sd.speed;
         showMsg("¡ERA UNA TRAMPA! ¡Piratas emboscados!", "#e74c3c"); sfx('cannon');
-        startBattle({ x: w.x, y: w.y, angle: 0, hp, maxHp, size, type, reload: 60, canFlee: type !== 'big', speed: spd });
+        startBattle({ x: w.x, y: w.y, angle: 0, hp, maxHp, size, type, reload: 60, canFlee: sd.canFlee !== false, speed: spd });
     } else if (roll < 0.6) {
         const g = Math.floor(Math.random() * 401) + 100, rum = Math.floor(Math.random() * 11) + 5;
         player.inventory.gold += g; player.inventory.rum += rum;
@@ -2830,19 +2872,37 @@ function canDetectPlayer(e) {
     while (diff < -Math.PI) diff += Math.PI * 2;
     return Math.abs(diff) <= Math.PI / 3;
 }
-// IA de barcos en mar abierto según tipo y vida del jugador
+// IA de barcos en mar abierto según categoría, tamaño y vida del jugador
 function pickShipAI(e) {
     const hpF = player.hp / player.maxHp, roll = Math.random();
-    if (e.bounty) return 'approach'; // los que te cazan por robar siempre te persiguen
-    if (shipCat(e.type) === 'small') { // pequeños: los que más huyen; atacan si vida del jugador es muy baja (<=25%)
+    if (e.bounty || e.royal || e.reconquest) return 'approach'; // los que te cazan siempre te persiguen
+    const cat = shipCat(e.type), def = shipDef(e.type);
+    if (cat === 'small') { // pequeños: huyen si pueden; el cañonero no huye y pelea más
+        if (def.canFlee === false || e.canFlee === false) {
+            if (hpF <= 0.5) return 'approach';
+            return roll < 0.35 ? 'approach' : 'sail';
+        }
         if (hpF <= 0.25) return 'approach';
+        if (e.type === 'corbeta') return roll < 0.20 ? 'approach' : (roll < 0.75 ? 'flee' : 'avoid');
         return roll < 0.75 ? 'flee' : 'avoid';
     }
-    if (shipCat(e.type) === 'med') { // medianos: pelean si vida del jugador <=50%; si está por encima, evitan o siguen su camino
+    if (cat === 'med') { // medianos: goleta es más agresiva, bergantín mercante más cauteloso
+        if (e.type === 'goleta') {
+            if (hpF <= 0.70) return 'approach';
+            return roll < 0.35 ? 'approach' : 'sail';
+        }
+        if (e.type === 'bergantin' || e.merchant) {
+            if (hpF <= 0.35) return 'approach';
+            return roll < 0.65 ? 'avoid' : 'sail';
+        }
         if (hpF <= 0.5) return 'approach';
         return roll < 0.5 ? 'avoid' : 'sail';
     }
-    // grandes: nunca huyen; si vida del jugador <=50%, atacan; si está por encima, deciden si atacar o seguir su camino
+    // grandes: nunca huyen; fragata y marina son más ofensivas
+    if (e.type === 'fragata' || e.type === 'marina') {
+        if (hpF <= 0.65) return 'approach';
+        return roll < 0.40 ? 'approach' : 'sail';
+    }
     if (hpF <= 0.5) return 'approach';
     return roll < 0.25 ? 'approach' : 'sail';
 }
@@ -3057,7 +3117,7 @@ function update() {
             if (sk.length > 0) {
                 if (!sk.some(e => e.threeWay) && sk.some(e => dist(e.x, e.y, player.gX, player.gY) < 250) && enemies.filter(x => x.ai === 'approach').length < 2) {
                     sk.forEach(e => { e.threeWay = true; e.reloadP = 90 + Math.random() * 60; });
-                    enemies.forEach(x => { if (x.ai === 'approach') { x.ai = x.type === 'big' ? 'sail' : 'avoid'; x.aiTimer = 360 + Math.random() * 360; } }); // batallas de tres como máximo: los demás no se meten
+                    enemies.forEach(x => { if (x.ai === 'approach') { x.ai = shipCat(x.type) === 'big' ? 'sail' : 'avoid'; x.aiTimer = 360 + Math.random() * 360; } }); // batallas de tres como máximo: los demás no se meten
                     showMsg("⚔️ ¡Te metiste en la batalla!", "#e67e22"); sfx('cannon');
                 }
                 if (!sk.some(e => e.threeWay && dist(e.x, e.y, player.gX, player.gY) < 800)) sk.forEach(e => { e.threeWay = false; });
@@ -3093,7 +3153,7 @@ function update() {
                         if (!e.detectedPlayer || --e.aiTimer <= 0) {
                             e.detectedPlayer = true;
                             e.ai = pickShipAI(e); e.chase = false; e.aiTimer = 420 + Math.random() * 300;
-                            if (e.ai === 'approach' && !canJoinFight(e)) e.ai = e.type === 'big' ? 'sail' : 'avoid';
+                            if (e.ai === 'approach' && !canJoinFight(e)) e.ai = shipCat(e.type) === 'big' ? 'sail' : 'avoid';
                         }
                     } else {
                         e.detectedPlayer = false;
@@ -3102,9 +3162,9 @@ function update() {
                         }
                     }
                 }
-                // El Cazador asusta solo a barcos pequeños y medianos (los grandes nunca huyen)
+                // El Cazador asusta solo a barcos pequeños y medianos que pueden huir (los grandes nunca huyen)
                 const hunterShip = enemies.find(x => x.type === 'hunter');
-                if (e.type !== 'big' && hunterShip && e.ai !== 'skirmish' && dist(e.x, e.y, hunterShip.x, hunterShip.y) < 1500) { e.fleeFrom = hunterShip; e.chase = false; if (e.ai !== 'flee') { e.ai = 'flee'; e.aiTimer = 360 + Math.random() * 360; } }
+                if (shipCat(e.type) !== 'big' && e.canFlee !== false && shipDef(e.type).canFlee !== false && hunterShip && e.ai !== 'skirmish' && dist(e.x, e.y, hunterShip.x, hunterShip.y) < 1500) { e.fleeFrom = hunterShip; e.chase = false; if (e.ai !== 'flee') { e.ai = 'flee'; e.aiTimer = 360 + Math.random() * 360; } }
                 else e.fleeFrom = null;
                 // En combate (approach): misma mecánica que en arena; solo termina si salen del rango de combate (>900m)
                 if (e.ai === 'approach' && !e.bounty && dToP > 900) {
@@ -3117,24 +3177,31 @@ function update() {
                 let spd = e.speed;
                 if (e.ai === 'sail') { if (Math.random() < 0.005) e.wanderA = Math.random() * Math.PI * 2; turnToward(e, e.wanderA, 0.02); }
                 else if (e.ai === 'approach') {
-                    // Misma mecánica de batalla según tipo de barco; solo pequeños y medianos pueden huir si quedan muy dañados
+                    // Misma mecánica de batalla según tamaño y tipo de barco; solo los que pueden huir escapan si quedan muy dañados
+                    const cat = shipCat(e.type), def = shipDef(e.type);
+                    const canRun = !e.bounty && def.canFlee !== false && e.canFlee !== false;
                     let eSpd = e.speed * Math.max(0.4, e.hp / e.maxHp);
                     let targetAngle = toP;
-                    if (shipCat(e.type) === 'small') {
-                        if (e.hp < e.maxHp * 0.45 && (player.hp / player.maxHp) > 0.25) { e.ai = 'flee'; e.chase = true; targetAngle = awayP; eSpd *= 1.5; }
-                        else {
+                    if (cat === 'small') {
+                        if (canRun && e.hp < e.maxHp * 0.45 && (player.hp / player.maxHp) > 0.25) { e.ai = 'flee'; e.chase = true; targetAngle = awayP; eSpd *= 1.5; }
+                        else if (!canRun) {
+                            if (dToP < 185) targetAngle = toP + e.orbitDir * 1.5;
+                        } else {
                             if (!e.bai) { e.bai = 'fight'; e.baiTimer = 240 + Math.random() * 120; }
                             if (--e.baiTimer <= 0) { e.bai = (e.bai === 'flee') ? (dToP < 250 ? 'fight' : 'flee') : (dToP > 350 ? 'flee' : 'fight'); e.baiTimer = 240 + Math.random() * 120; }
                             if (e.bai === 'flee') { targetAngle = awayP; eSpd *= 1.25; }
                             else targetAngle = toP + 1.2 + Math.sin(gameTime * 0.3) * 0.5;
                         }
-                    } else if (shipCat(e.type) === 'med') {
-                        if (e.hp < e.maxHp * 0.3) { e.ai = 'flee'; e.chase = true; targetAngle = awayP; eSpd *= 1.4; }
+                    } else if (cat === 'med') {
+                        const fleeThreshold = (e.type === 'bergantin' || e.merchant) ? 0.40 : e.type === 'carabela' ? 0.25 : 0.30;
+                        if (canRun && e.hp < e.maxHp * fleeThreshold) { e.ai = 'flee'; e.chase = true; targetAngle = awayP; eSpd *= 1.4; }
                         else if (dToP < 200) targetAngle = toP + e.orbitDir * 1.55;
                     } else {
-                        // Barcos grandes: nunca huyen, pelean hasta el final maniobrando de costado
-                        if (dToP < 140) targetAngle = toP + e.orbitDir * 2.15;
-                        else if (dToP < 280) targetAngle = toP + e.orbitDir * 1.62;
+                        // Barcos grandes: nunca huyen, pelean hasta el final maniobrando de costado según su tamaño
+                        const innerR = (e.type === 'acorazado' || e.type === 'galeon') ? 165 : 140;
+                        const outerR = (e.type === 'acorazado' || e.type === 'galeon') ? 310 : 280;
+                        if (dToP < innerR) targetAngle = toP + e.orbitDir * 2.15;
+                        else if (dToP < outerR) targetAngle = toP + e.orbitDir * 1.62;
                     }
                     turnToward(e, targetAngle, 0.05);
                     spd = eSpd;
@@ -3147,7 +3214,7 @@ function update() {
                     if (!foeAlive && !(e.threeWay && dToP < 900)) { e.ai = 'sail'; e.foe = null; e.threeWay = false; }
                     else if (foeAlive) {
                         const dx = e.x - f.x, dy = e.y - f.y, d = Math.max(1, Math.hypot(dx, dy));
-                        const prefD = e.type === 'big' ? 360 : 300;
+                        const prefD = shipCat(e.type) === 'big' ? 360 : shipCat(e.type) === 'med' ? 310 : 270;
                         if (d > 450) turnToward(e, Math.atan2(f.x - e.x, -(f.y - e.y)), 0.08);
                         else { const ux = dx / d, uy = dy / d, tx = -uy * (e.skDir || 1), ty = ux * (e.skDir || 1), corr = 0.025 * (prefD - d); turnToward(e, Math.atan2(tx + ux * corr, -(ty + uy * corr)), 0.06); }
                         if (e.reload-- <= 0 && d < 500) {
@@ -3264,30 +3331,39 @@ function update() {
         if (b.noEscape) {
             if (dToP > 700) { const a = Math.atan2(b.y - player.gY, b.x - player.gX); b.x = player.gX + Math.cos(a) * 450; b.y = player.gY + Math.sin(a) * 450; }
         } else if (dToP > (b.type === 'hunter' ? CFG.radar : 900)) {
-            const enemyEscaped = (b.type === 'normal' && b.hp < b.maxHp * 0.5) || (b.type === 'med' && b.hp < b.maxHp * 0.3);
+            const bCatEsc = shipCat(b.type), bDefEsc = shipDef(b.type);
+            const enemyEscaped = bDefEsc.canFlee !== false && b.canFlee !== false && ((bCatEsc === 'small' && b.hp < b.maxHp * 0.5) || (bCatEsc === 'med' && b.hp < b.maxHp * 0.3));
             endBattle(false, true, enemyEscaped ? 'enemy' : 'player'); return;
         }
         const eBase = b.type === 'kraken' ? (maxSpeed() + 0.25) * (b.phase === 1 ? 1.10 : 1.22) : (b.noEscape ? Math.max(b.speed, maxSpeed() + 0.25) : b.speed);
         let eSpd = eBase * Math.max(0.4, b.hp / b.maxHp);
-        // IA de batalla: cada tipo se comporta distinto
+        // IA de batalla: cada categoría y tamaño se comporta distinto
         const toP = Math.atan2(-(player.gX - b.x), player.gY - b.y) + Math.PI; // rumbo hacia el jugador
         const awayP = toP - Math.PI; // rumbo opuesto al jugador
+        const bCat = shipCat(b.type), bDef = shipDef(b.type);
         let targetAngle = toP;
-        if (b.type === 'normal') {
-            // pequenos: tratan de escapar; si estan acorralados, pelean con zigzag evasivo
-            if (--b.baiTimer <= 0) { b.bai = (b.bai === 'flee') ? (dToP < 250 ? 'fight' : 'flee') : (dToP > 350 ? 'flee' : 'fight'); b.baiTimer = 240 + Math.random() * 120; }
-            if (b.bai === 'flee') { targetAngle = awayP; eSpd *= 1.25; }
-            else targetAngle = toP + 1.2 + Math.sin(gameTime * 0.3) * 0.5;
-        } else if (b.type === 'med') {
-            if (b.hp < b.maxHp * 0.3) { targetAngle = awayP; eSpd *= 1.2; } // huye si recibe mucho dano
-            else if (dToP < 200) targetAngle = toP + b.orbitDir * 1.55;
-        } else if (b.type === 'big') {
-            // barcos grandes: pelean hasta el final pero orbitan de costado sin chocar todo el tiempo
-            if (dToP < 140) targetAngle = toP + b.orbitDir * 2.15;
-            else if (dToP < 280) targetAngle = toP + b.orbitDir * 1.62;
-        } else {
-            // Cazador y Fantasma: pelean hasta el final
+        if (b.type === 'hunter' || b.type === 'ghost' || b.type === 'kraken') {
+            // Cazador, Fantasma y Kraken: pelean hasta el final
             if (dToP < 150) targetAngle = toP + 1.5;
+        } else if (bCat === 'small') {
+            // pequeños: tratan de escapar (salvo el cañonero); si están acorralados, pelean con zigzag evasivo
+            if (bDef.canFlee === false || b.canFlee === false) {
+                if (dToP < 185) targetAngle = toP + b.orbitDir * 1.5;
+            } else {
+                if (--b.baiTimer <= 0) { b.bai = (b.bai === 'flee') ? (dToP < 250 ? 'fight' : 'flee') : (dToP > 350 ? 'flee' : 'fight'); b.baiTimer = 240 + Math.random() * 120; }
+                if (b.bai === 'flee') { targetAngle = awayP; eSpd *= 1.25; }
+                else targetAngle = toP + 1.2 + Math.sin(gameTime * 0.3) * 0.5;
+            }
+        } else if (bCat === 'med') {
+            const fleeThreshold = (b.type === 'bergantin' || b.merchant) ? 0.40 : b.type === 'carabela' ? 0.25 : 0.30;
+            if (bDef.canFlee !== false && b.canFlee !== false && b.hp < b.maxHp * fleeThreshold) { targetAngle = awayP; eSpd *= 1.2; } // huye si recibe mucho daño
+            else if (dToP < 200) targetAngle = toP + b.orbitDir * 1.55;
+        } else {
+            // barcos grandes: nunca huyen, pelean hasta el final orbitando de costado según su tamaño
+            const innerR = (b.type === 'acorazado' || b.type === 'galeon') ? 165 : 140;
+            const outerR = (b.type === 'acorazado' || b.type === 'galeon') ? 310 : 280;
+            if (dToP < innerR) targetAngle = toP + b.orbitDir * 2.15;
+            else if (dToP < outerR) targetAngle = toP + b.orbitDir * 1.62;
         }
         let diff = targetAngle - b.angle; while (diff < -Math.PI) diff += Math.PI * 2; while (diff > Math.PI) diff -= Math.PI * 2; b.angle += diff * 0.05;
         b.x += Math.sin(b.angle) * eSpd + (b.bounceX || 0);
@@ -3302,7 +3378,7 @@ function update() {
             const side = dx * Math.cos(b.angle) + dy * Math.sin(b.angle), fwd = dx * Math.sin(b.angle) - dy * Math.cos(b.angle);
             let shot = false;
             const sh = (off, sp) => { const a = b.angle + off; projectiles.push({ x: b.x, y: b.y, vx: Math.sin(a) * sp, vy: -Math.cos(a) * sp, life: 60, hostile: true, damage: b.buffed ? 20 : 10 }); shot = true; };
-            if (b.type === 'big' || b.type === 'hunter' || b.type === 'ghost') { if (fwd > 50) sh(0, 7); else if (fwd < -50) sh(Math.PI, 7); }
+            if (bCat === 'big' || b.type === 'hunter' || b.type === 'ghost') { if (fwd > 50) sh(0, 7); else if (fwd < -50) sh(Math.PI, 7); }
             if (side > 50) sh(1.57, 6.5); else if (side < -50) sh(-1.57, 6.5);
             if (shot) { b.reload = 60 + Math.random() * 40; sfx('cannon'); }
         }
@@ -3381,7 +3457,7 @@ function update() {
                 if (!battleEnemy) { p.life = 0; }
                 else if (dist(p.x, p.y, t.x, t.y) < 25) {
                     t.hp -= 10; p.life = 0; spawnExplosion(p.x, p.y, '#7f8c8d');
-                    if (t.hp <= 0 && t.type !== 'kraken') triggerSinking(true);
+                    if (t.hp <= 0) { if (t.type === 'kraken') krakenCheckPhase(t); else triggerSinking(true); }
                 }
             } else {
                 if (!enemies.includes(t)) { p.life = 0; }
