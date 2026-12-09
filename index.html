@@ -94,6 +94,9 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
 .ach-item{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.06);border:1px solid #555;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.4}
 .ach-item.unlocked{border-color:#f1c40f;background:rgba(241,196,15,.08)}
 .ach-item.locked{opacity:.55}
+#legend-screen{display:none;z-index:160}
+#legend-screen.visible{display:flex;align-items:center;justify-content:center}
+.legend-content{background:rgba(15,25,35,.97);border:2px solid #f1c40f;border-radius:14px;padding:18px 20px;width:min(92vw,480px);max-height:84vh;overflow-y:auto;text-align:center;color:#fff}
 .ach-icon{font-size:26px;min-width:32px;text-align:center}
 #achievement-toast{position:absolute;top:14px;left:50%;transform:translate(-50%,-80px);background:rgba(0,0,0,.92);border:2px solid #f1c40f;border-radius:12px;padding:10px 18px;z-index:180;pointer-events:none;font-size:15px;text-align:center;max-width:88vw;opacity:0;transition:transform .4s ease,opacity .4s ease;color:#fff}
 #achievement-toast.visible{transform:translate(-50%,0);opacity:1}
@@ -266,6 +269,7 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
         <button class="menu-btn" onclick="showSettings()">AJUSTES</button>
         <button class="menu-btn" onclick="showHowTo()">CÓMO JUGAR</button>
         <button class="menu-btn" onclick="showAchievements()">🏆 LOGROS</button>
+        <button class="menu-btn" onclick="showLegend()">📖 LEYENDA</button>
         <button class="menu-btn" onclick="showAbout()">ACERCA DE</button>
     </div>
 </div>
@@ -456,6 +460,14 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
         <div id="achievements-count" style="color:#bdc3c7;font-size:14px;margin-bottom:12px"></div>
         <div id="achievements-list"></div>
         <button class="btn-ui" style="margin-top:14px" onclick="closeAchievements()">▶ VOLVER</button>
+    </div>
+</div>
+<div id="legend-screen" class="ui-layer">
+    <div class="legend-content">
+        <h2 style="color:#f1c40f;margin-bottom:4px">📖 LEYENDA</h2>
+        <div style="color:#bdc3c7;font-size:13px;margin-bottom:12px">El Pacto del Rey Pirata</div>
+        <div id="legend-body"></div>
+        <button class="btn-ui" style="margin-top:14px" onclick="closeLegend()">▶ VOLVER</button>
     </div>
 </div>
 
@@ -990,6 +1002,7 @@ function offerEscortMission() {
     pauseGame();
 }
 function acceptDialog() {
+    if (pendingStory) return acceptStory();
     if (pendingEscort) return acceptEscort();
     return acceptRumor();
 }
@@ -1317,7 +1330,7 @@ function saveGame(silent) {
     const savedTreasures = treasureSites.filter(t => t.active && !t.missionLoot);
     const d = { gold: developerMode && Number.isFinite(developerBaseGold) ? developerBaseGold : player.inventory.gold, rum: player.inventory.rum, spawnX: player.savedPos.x, spawnY: player.savedPos.y,
         port: player.spawnPort, upgrades: player.upgrades, maps: player.mapCount, treasures: savedTreasures, wrecks: wrecks, rumor: rumorMark, visited: visitedPorts, mission: null,
-        bounty: bounty, ownedSkins: player.ownedSkins, equippedSkin: player.equippedSkin, krakenEvent: krakenEventActive, krakenWins: krakenWins, repairKits: player.repairKits, captainRep: captainRep, portRep: portRep, ammo: player.ammo, conquered: conqueredPorts, reconquest: reconquest, fleet: fleet, stats: stats, achievements: unlockedAchievements };
+        bounty: bounty, ownedSkins: player.ownedSkins, equippedSkin: player.equippedSkin, krakenEvent: krakenEventActive, krakenWins: krakenWins, repairKits: player.repairKits, captainRep: captainRep, portRep: portRep, ammo: player.ammo, conquered: conqueredPorts, reconquest: reconquest, fleet: fleet, stats: stats, achievements: unlockedAchievements, story: story };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) {}
     if (!silent) showMsg("¡CHECKPOINT GUARDADO!", "#2ecc71");
 }
@@ -1351,6 +1364,7 @@ function loadGame() {
     player.ammo = Math.max(0, Math.min(AMMO_MAX, n(d.ammo, 50)));
     stats = Object.assign({ shipsSunk: 0, treasures: 0, wrecksLooted: 0, castaways: 0, chests: 0, ghostSunk: false, hunterSunk: false, royalSunk: false, maxGold: 0, sailed: false }, (d.stats && typeof d.stats === 'object') ? d.stats : {});
     unlockedAchievements = (d.achievements && typeof d.achievements === 'object') ? d.achievements : {};
+    story = Object.assign({ mission: 1, fragments: {}, act1Done: false, ultratumbaNight: false }, (d.story && typeof d.story === 'object') ? d.story : {});
     conqueredPorts = (d.conquered && typeof d.conquered === 'object') ? d.conquered : {};
     reconquest = (d.reconquest && typeof d.reconquest === 'object') ? d.reconquest : {};
     for (const nm of Object.keys(reconquest)) {
@@ -1497,6 +1511,10 @@ function spawnHuntTarget(m) {
 function onShipSunk(e) { // caza: hundir al objetivo marcado y volver al puerto de origen a cobrar
     stats.shipsSunk++;
     if (e.type === 'ghost') stats.ghostSunk = true;
+    // HISTORIA M3: Fragmento 3 solo si se hunde al Fantasma en noche de Ultratumba
+    if (e.type === 'ghost' && ultratumba && story.mission === 3 && !story.fragments[3]) {
+        giveFragment(3);
+    }
     if (e.type === 'hunter') stats.hunterSunk = true;
     if (e.type === 'marina') stats.royalSunk = true;
     checkAchievements();
@@ -1721,7 +1739,7 @@ function resetSave() {
     location.reload();
 }
 function vibrate(ms) { if (navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) {} } }
-function closeDialog() { $('dialog-modal').style.display = 'none'; $('btn-dialog-accept').style.display = 'none'; $('btn-dialog-close').innerText = 'Cerrar'; pendingRumor = null; if (pendingEscort) { pendingEscort = null; resumeGame(); } }
+function closeDialog() { $('dialog-modal').style.display = 'none'; $('btn-dialog-accept').style.display = 'none'; $('btn-dialog-close').innerText = 'Cerrar'; pendingRumor = null; pendingStory = null; if (pendingEscort) { pendingEscort = null; resumeGame(); } }
 
 // === PANTALLA COMPLETA Y HORIZONTAL ===
 function goLandscape() {
@@ -1972,6 +1990,21 @@ let lastSightedSay = -999, lastFireSay = -999; // enfriamientos del oficial (gam
 // ---------------- LOGROS ----------------
 let stats = { shipsSunk: 0, treasures: 0, wrecksLooted: 0, castaways: 0, chests: 0, ghostSunk: false, hunterSunk: false, royalSunk: false, maxGold: 0, sailed: false };
 let unlockedAchievements = {};
+
+// ===== HISTORIA: El Pacto del Rey Pirata — Acto 1 (beta 0.8.0) =====
+// Acto 2 (0.9.0) y Acto 3 (1.0.0) vienen en las siguientes versiones.
+// El guardado lleva el progreso: lo que avances en el Acto 1 sigue en la 0.9.0.
+const STORY_MISSIONS = [
+    { id: 1, act: 1, name: 'La maldición de Desesperanza', desc: 'Escucha al viejo marinero en la taberna de Desesperanza.' },
+    { id: 2, act: 1, name: 'El mapa roto', desc: 'Encuentra el Fragmento 2 en un naufragio cerca de una isla rocosa. El primer oficial dice que el Rey escondía sus cosas cerca de las rocas.' },
+    { id: 3, act: 1, name: 'El barco fantasma', desc: 'Hunde al Fantasma durante una noche de Ultratumba. Solo así suelta su fragmento.' },
+    { id: 4, act: 1, name: 'Las señales', desc: 'Sobrevive a una noche de Ultratumba.' },
+];
+const STORY_FRAG_NAMES = { 1: 'El mapa del viejo', 2: 'El cofre del naufragio', 3: 'El mapa del Fantasma', 4: 'La bóveda del puerto', 5: 'El corazón del Kraken' };
+const STORY_FRAG2_CHANCE = 0.15; // Fragmento 2: baja probabilidad por naufragio cerca de roca
+let story = { mission: 1, fragments: {}, act1Done: false, ultratumbaNight: false };
+let pendingStory = null;
+let legendReturn = 'menu';
 const ACHIEVEMENTS = [
     // Faciles (para el jugador casual)
     { id: 'firstSail', icon: '⚓', name: 'Primera travesía', desc: 'Zarpa por primera vez', reward: 100, check: () => stats.sailed },
@@ -2036,6 +2069,94 @@ function checkAchievements() {
 }
 function showAchievements() { hideAllMenus(); renderAchievements(); $('achievements-screen').classList.add('visible'); }
 function closeAchievements() { $('achievements-screen').classList.remove('visible'); ui.mainMenu.classList.add('visible'); }
+
+// ---------------- HISTORIA: El Pacto del Rey Pirata — Acto 1 ----------------
+function storyFragCount() { return Object.keys(story.fragments).length; }
+function storyCurrent() { return STORY_MISSIONS.find(m => m.id === story.mission) || null; }
+function giveFragment(n) {
+    if (story.fragments[n]) return false;
+    story.fragments[n] = true;
+    sfx('coin');
+    showMsg(`🧩 ¡FRAGMENTO ${n} DEL MAPA! (${storyFragCount()}/5)`, '#f1c40f');
+    if (story.mission === n) advanceStory();
+    saveGame(true);
+    return true;
+}
+function advanceStory() {
+    if (story.mission === 1) { story.mission = 2; officerSay('Busca cerca de las rocas, capitán. El Rey escondía sus cosas donde nadie se atreve a navegar.'); }
+    else if (story.mission === 2) { story.mission = 3; officerSay('El Fantasma solo suelta su fragmento en una noche de Ultratumba, capitán. Tiene que ser cuando el mar esté muerto.'); }
+    else if (story.mission === 3) { story.mission = 4; officerSay('Esta noche el mar está muerto, capitán. Si sobrevivimos a la Ultratumba, sabremos que estamos en el camino.'); }
+    saveGame(true);
+}
+function completeStoryMission(id) {
+    if (story.mission !== id) return;
+    if (id === 4) {
+        story.act1Done = true; story.mission = 5; story.ultratumbaNight = false;
+        addCaptainRep(10);
+        showMsg('📖 ¡ACTO 1 COMPLETADO! La historia continúa en la 0.9.0…', '#f1c40f');
+        sfx('coin'); saveGame(true);
+        return;
+    }
+    advanceStory();
+}
+function storyCheckUltratumbaEnd() {
+    // M4: sobrevivir una noche de Ultratumba (se llama al terminar la noche, por temporizador o al amanecer)
+    if (story.mission === 4 && story.ultratumbaNight) completeStoryMission(4);
+}
+function storyDialog() {
+    // M1: el viejo marinero en la taberna de Desesperanza
+    if (story.mission !== 1) return;
+    pendingStory = 1;
+    $('dialog-text').innerText = '"¿Ves este puerto, muchacho? Desesperanza no siempre fue así. Pero hace años, el Rey Pirata selló algo en el Abismo Negro para protegernos… y el precio fue este puerto. Desde entonces, nada crece aquí. Y ahora el sello se está rompiendo. El Kraken, el Fantasma, la Ultratumba… son las señales. Alguien tiene que terminar lo que el Rey empezó. Toma, este fragmento era suyo. Es el primero de cinco. Los demás están ahí fuera: uno cerca de las rocas, otro con el Fantasma… y los demás, solo el mar lo sabe."';
+    $('btn-dialog-accept').style.display = 'inline-block'; $('dialog-modal').style.display = 'block';
+}
+function acceptStory() {
+    pendingStory = null;
+    $('btn-dialog-accept').style.display = 'none';
+    $('dialog-modal').style.display = 'none';
+    $('btn-dialog-close').innerText = 'Cerrar';
+    player.inventory.gold += 500;
+    giveFragment(1);
+    renderPortMenu('tavern');
+}
+function renderLegend() {
+    const el = $('legend-body');
+    if (!el) return;
+    let h = '';
+    if (story.act1Done) {
+        h += `<div style="color:#2ecc71;font-size:16px;margin-bottom:8px">✅ ACTO 1 COMPLETADO</div>`;
+        h += `<div style="color:#bdc3c7;font-size:14px;line-height:1.5;margin-bottom:10px">Sobreviviste a la noche de Ultratumba y el camino está claro. La historia continúa en la 0.9.0 — Acto 2: La República.</div>`;
+    } else {
+        const cur = storyCurrent();
+        if (cur) {
+            h += `<div style="color:#f1c40f;font-size:15px;margin-bottom:6px">Acto 1 — Despertar</div>`;
+            h += `<div style="font-size:15px;margin-bottom:4px"><b>${cur.name}</b></div>`;
+            h += `<div style="color:#bdc3c7;font-size:13px;line-height:1.5;margin-bottom:10px">${cur.desc}</div>`;
+        } else {
+            h += `<div style="color:#bdc3c7;font-size:14px;margin-bottom:10px">Habla con el viejo marinero en la taberna de Desesperanza para empezar la historia.</div>`;
+        }
+    }
+    h += `<div style="font-size:15px;margin:8px 0 4px">🧩 Fragmentos del mapa: <b>${storyFragCount()}/5</b></div>`;
+    for (let i = 1; i <= 5; i++) {
+        const has = !!story.fragments[i];
+        const note = i === 4 ? ' (en la 0.9.0)' : (i === 5 ? ' (en la 1.0.0)' : '');
+        h += `<div style="font-size:13px;color:${has ? '#2ecc71' : '#888'};line-height:1.6">${has ? '✅' : '🔒'} Fragmento ${i}: ${STORY_FRAG_NAMES[i]}${has ? '' : note}</div>`;
+    }
+    h += `<div style="color:#888;font-size:12px;margin-top:12px;line-height:1.5">La historia continúa en la 0.9.0 — Acto 2: La República.<br>El tesoro, la República y el Abismo te esperan.</div>`;
+    el.innerHTML = h;
+}
+function showLegend() {
+    legendReturn = (gameState === STATE.PORT) ? 'port' : 'menu';
+    hideAllMenus();
+    if (ui.portScreen) ui.portScreen.classList.remove('visible');
+    renderLegend();
+    $('legend-screen').classList.add('visible');
+}
+function closeLegend() {
+    $('legend-screen').classList.remove('visible');
+    if (legendReturn === 'port') { ui.portScreen.classList.add('visible'); renderPortMenu('main'); }
+    else ui.mainMenu.classList.add('visible');
+}
 function renderAchievements() {
     const un = Object.keys(unlockedAchievements).length;
     $('achievements-count').innerText = `${un} / ${ACHIEVEMENTS.length} desbloqueados`;
@@ -2194,7 +2315,7 @@ function updateProceduralSpawns() {
             wrecks.push({ x: a0.x + Math.cos(a) * (a0.radius + 40), y: a0.y + Math.sin(a) * (a0.radius + 40), angle: Math.random() * Math.PI * 2, state: 'uninspected', born: gameTime }); }
     }
     if (wrecks.filter(w => !w.rumor).length < 3 && rocks.length > 0 && Math.random() < 0.0005) { const r = rocks[Math.floor(Math.random() * rocks.length)], a = ang();
-        wrecks.push({ x: r.x + Math.cos(a) * 100, y: r.y + Math.sin(a) * 100, angle: Math.random() * Math.PI * 2, state: 'uninspected', born: gameTime }); }
+        wrecks.push({ x: r.x + Math.cos(a) * 100, y: r.y + Math.sin(a) * 100, angle: Math.random() * Math.PI * 2, state: 'uninspected', born: gameTime, nearRock: true }); }
     // Los naufragios normales se hunden tras 40s; los de rumores NO desaparecen por tiempo, solo al investigarlos
     wrecks.forEach(w => {
         if (w.rumor) return;
@@ -2955,12 +3076,14 @@ function renderPortMenu(screen, msg, col) {
             <div class="port-option" onclick="renderPortMenu('armory')"><span>💣 Armería</span><span>${player.ammo}/${AMMO_MAX}</span></div>
             ${(currentPort && conqueredPorts[currentPort.name]) ? '' : `<div class="port-option" onclick="renderPortMenu('attack')"><span>⚔️ Atacar puerto</span></div>`}
             <div class="port-option" onclick="renderPortMenu('fleet')"><span>⚓ Flota</span><span>${fleet.length}/${FLEET_MAX_FOLLOW + FLEET_MAX_REINFORCE} barco(s)</span></div>
+            <div class="port-option" onclick="showLegend()"><span>📖 Leyenda</span></div>
             <div class="port-option" onclick="restInPort()"><span>🛌 Descansar (guardar)</span></div>
             <div class="port-option active" onclick="exitPort()"><span>⛵ ZARPAR</span></div>`;
     } else if (screen === 'tavern') {
         h += say('"¿Una copa?"') + `<div class="port-option" onclick="buyRum()"><span>${uiIcon('ron.png', '🥃')} Comprar Ron (+5)</span><span>${portRumPrice()}G</span></div>`
             + (currentPort && currentPort.type === 'big' ? `<div class="port-option" onclick="buyMap()"><span>${uiIcon('mapa-del-tesoro.png', '🗺️')} Comprar mapa del tesoro</span><span>1000G</span></div>` : '')
             + `<div class="port-option" onclick="rumorDialog()"><span>👂 Escuchar rumores</span><span>100G</span></div>`
+            + ((currentPort && currentPort.name === 'Desesperanza' && story.mission === 1) ? `<div class="port-option" onclick="storyDialog()"><span>🧓 El viejo marinero</span><span>¡Habla!</span></div>` : '')
             + `<div class="port-option" onclick="renderPortMenu('missions')"><span>📜 Misiones</span></div>`
             + `<div class="port-option" onclick="renderPortMenu('games')"><span>🎮 Jugar a un juego</span></div>`
             + `<div class="port-option active" onclick="renderPortMenu('main')"><span>🔙 Volver</span></div>`;
@@ -3245,6 +3368,10 @@ function isPlayerStopped() {
 // Inspeccionar un naufragio: nada (40%), botin (40%) o trampa -> batalla (20%)
 function inspectWreck(w) {
     if (w.state !== 'uninspected' || !isPlayerStopped()) return;
+    // HISTORIA M2: Fragmento 2 en un naufragio cerca de una isla rocosa (baja probabilidad)
+    if (story.mission === 2 && !story.fragments[2] && (w.nearRock === true || rocks.some(r => dist(w.x, w.y, r.x, r.y) < 250)) && Math.random() < STORY_FRAG2_CHANCE) {
+        giveFragment(2);
+    }
     if (rumorMark && dist(rumorMark.x, rumorMark.y, w.x, w.y) < 500) rumorMark = null;
     const roll = Math.random();
     if (roll < 0.2) {
@@ -3361,6 +3488,7 @@ function update() {
         dayClock = CFG.dayFrames + CFG.nightFrames - 600; // el amanecer llega en ~10 s
         showMsg("🌅 La noche de ultratumba termina...", "#2ecc71");
         playDayNightMusic();
+        storyCheckUltratumbaEnd(); // HISTORIA M4
     }
     gameTime += 0.05;
     if (repairKitCD > 0) repairKitCD--;
@@ -3458,11 +3586,12 @@ function update() {
             if (n && !ultratumba && Math.random() < CFG.ultratumbaP) {
                 ultratumba = true; ultratumbaTimer = CFG.ultratumbaFrames;
                 officerSayKind('ultratumba'); sfx('ghost');
+                if (story.mission === 4) story.ultratumbaNight = true; // HISTORIA M4: empieza la noche que hay que sobrevivir
             }
             // Al amanecer, el Fantasma se desvanece (regla general, no solo del evento)
             // La noche de ultratumba tambien termina al amanecer: es un evento de NOCHE y no
             // debe quedar activa de dia (antes duraba 5 min y la noche solo 3 min).
-            if (!n) { ultratumba = false; const gi = enemies.findIndex(e => e.type === 'ghost'); if (gi >= 0) { enemies.splice(gi, 1); showMsg("👻 El Fantasma se desvanece con el amanecer", "#2ecc71"); updateCombatMusic(); } }
+            if (!n) { ultratumba = false; storyCheckUltratumbaEnd(); const gi = enemies.findIndex(e => e.type === 'ghost'); if (gi >= 0) { enemies.splice(gi, 1); showMsg("👻 El Fantasma se desvanece con el amanecer", "#2ecc71"); updateCombatMusic(); } }
         }
         if (player.isSailing && ++player.rumConsumptionTimer > 1800) { if (player.inventory.rum > 0) { player.inventory.rum--; if (player.inventory.rum === 0) showMsg("🍾 ¡Te quedaste sin ron! Vas a medio gas", "#e67e22"); } player.rumConsumptionTimer = 0; }
     }
