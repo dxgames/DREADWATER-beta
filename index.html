@@ -597,6 +597,7 @@ let portRep = {}; // { nombrePuerto: 0-100 }
 let searchOrder = null; // { timer, port } orden de busqueda de la Marina Real
 // === BATALLA DE PUERTOS 0.9.0 ===
 let portBattle = null; // {port, mode, hp, maxHp, size, mortarTimer, x, y}
+let conquerReturn = null; // puerto al que se regresa tras una conquista exitosa
 let conqueredPorts = {}; // nombre -> {since} puertos conquistados (bandera pirata, oro pasivo)
 let reconquest = {}; // nombre -> true, puerto conquistado en modo reconquista
 let conquestTimer = 0; // frames hasta el proximo ciclo de oro pasivo / reconquista (5 min = 18000)
@@ -639,10 +640,11 @@ function syncFleetShips(reset) {
     fleetShips = fleetShips.filter(fs => fleet.some(f => f.skinId === fs.skinId && f.order === 'follow'));
     if (reset) fleetShips.forEach(fs => { fs.hp = fs.maxHp; });
 }
-function nearestFleetTarget(fs) {
-    // Devuelve el objetivo enemigo mas cercano (barco enemigo, puerto en batalla o Kraken)
+function fleetGroupTarget() {
+    // Objetivo COMPARTIDO de toda la flota: el enemigo mas cercano al JUGADOR (o el puerto en batalla).
+    // Asi la flota ataca en grupo y se agrupa, en vez de que cada barco persiga a uno distinto.
     let best = null, bd = 1e9;
-    const consider = (obj, x, y) => { const d = dist(fs.x, fs.y, x, y); if (d < bd) { bd = d; best = obj; } };
+    const consider = (obj, x, y) => { const d = dist(player.gX, player.gY, x, y); if (d < bd) { bd = d; best = obj; } };
     if (gameState === STATE.BATTLE) {
         if (battleEnemy) consider(battleEnemy, battleEnemy.x, battleEnemy.y);
         if (portBattle) {
@@ -654,13 +656,37 @@ function nearestFleetTarget(fs) {
     }
     return best;
 }
+function separateShips(list, minD) {
+    // Colision entre barcos del mismo grupo: se empujan para no traspasarse, sin hacerse dano.
+    // Varias pasadas para que converja cuando hay 3+ barcos en el mismo punto.
+    for (let pass = 0; pass < 3; pass++) {
+        for (let i = 0; i < list.length; i++) {
+            for (let j = i + 1; j < list.length; j++) {
+                const a = list[i], b = list[j];
+                if (a.hp <= 0 || b.hp <= 0) continue;
+                const d = dist(a.x, a.y, b.x, b.y);
+                if (d < minD && d > 0.001) {
+                    const push = (minD - d) / 2, ux = (b.x - a.x) / d, uy = (b.y - a.y) / d;
+                    a.x -= ux * push; a.y -= uy * push;
+                    b.x += ux * push; b.y += uy * push;
+                } else if (d <= 0.001) {
+                    // Exactamente en el mismo punto: separarlos en direcciones opuestas
+                    const ang = (i * 2.1 + j) % (Math.PI * 2);
+                    a.x -= Math.cos(ang) * minD / 2; a.y -= Math.sin(ang) * minD / 2;
+                    b.x += Math.cos(ang) * minD / 2; b.y += Math.sin(ang) * minD / 2;
+                }
+            }
+        }
+    }
+}
 function updateFleetShips() {
     if (resolving) return;
     if (gameState !== STATE.ROAMING && gameState !== STATE.BATTLE) return;
     syncFleetShips(false);
+    const groupTarget = fleetGroupTarget();
     for (const fs of fleetShips) {
         if (fs.hp <= 0) continue;
-        const target = nearestFleetTarget(fs);
+        const target = groupTarget;
         let tx, ty;
         if (target) {
             tx = target.__port ? portBattle.x : target.x;
@@ -681,6 +707,7 @@ function updateFleetShips() {
             fs.reload = 80 + Math.random() * 40; sfx('cannon');
         }
     }
+    separateShips(fleetShips, 70); // la flota no se amontona ni se traspasa
     fleetShips = fleetShips.filter(fs => fs.hp > 0);
 }
 const PORT_BATTLE_STATS = {
@@ -1877,6 +1904,7 @@ function sinkShipRoaming(e, byPlayer) {
 // === BATALLA (arena) ===
 function startBattle(e) {
     if (isNaN(e.x)) return;
+    conquerReturn = null;
     resolving = false; lastBattleType = e.type;
     player.savedPosBattle = { x: player.gX, y: player.gY }; gameState = STATE.BATTLE;
     player.gX = 100000; player.gY = 100000; player.angle = 0; player.speed = 0.5;
@@ -1960,6 +1988,18 @@ function endBattle(win, escaped, whoEscaped, gold = 0, rum = 0, maps = 0, winMsg
         loot.innerHTML = `Barco hundido.<br>Pierdes todas tus mejoras<br>y ${lostGold} de oro.<br>Regresas a tu último puerto.`;
     }
     btn.onclick = () => {
+        if (conquerReturn) {
+            const cp = conquerReturn; conquerReturn = null;
+            enemies = []; rocks = []; islands = []; projectiles = []; roamingSinkingShips = []; sinkingEnemy = null; battleEnemy = null; portBattle = null; fleetShips = []; player.bounceX = 0; player.bounceY = 0; resolving = false;
+            keys.Left = keys.Right = false;
+            player.gX = cp.x; player.gY = cp.y; player.speed = 0; player.isSailing = false; ui.anchorBtn.classList.remove('sailing');
+            currentPort = cp; gameState = STATE.PORT;
+            ui.resultScreen.classList.remove('visible'); ui.controls.style.display = 'none'; ui.portScreen.classList.add('visible');
+            ui.portTitle.innerText = cp.name;
+            renderPortMenu('main', '🏴‍☠️ ¡' + cp.name + ' es tuyo, capitán!', '#2ecc71');
+            playDayNightMusic();
+            return;
+        }
         if (win || escaped) { player.gX = player.savedPosBattle.x; player.gY = player.savedPosBattle.y; }
         else { player.gX = player.savedPos.x; player.gY = player.savedPos.y; player.speed = 0; player.isSailing = false; ui.anchorBtn.classList.remove('sailing'); }
         enemies = []; rocks = []; islands = []; projectiles = []; roamingSinkingShips = []; sinkingEnemy = null; battleEnemy = null; portBattle = null; fleetShips = []; player.bounceX = 0; player.bounceY = 0; resolving = false;
@@ -1972,6 +2012,7 @@ function endBattle(win, escaped, whoEscaped, gold = 0, rum = 0, maps = 0, winMsg
 // ============ BATALLA DE PUERTOS 0.9.0 ============
 function startPortBattle(port, mode) {
     if (!port || port.type === 'home') { renderPortMenu('attack', 'No puedes atacar tu puerto base.', '#e74c3c'); return; }
+    conquerReturn = null;
     if (gameState !== STATE.PORT) return;
     const st = PORT_BATTLE_STATS[port.type] || PORT_BATTLE_STATS.med;
     // Atacar un puerto enfada a ese puerto (puede activar orden de busqueda si la rep cae < 20)
@@ -1982,8 +2023,9 @@ function startPortBattle(port, mode) {
     player.gX = 100000; player.gY = 100000; player.angle = 0; player.speed = 0.5;
     player.isSailing = false; ui.anchorBtn.classList.remove('sailing'); ui.actionBtn.style.display = 'none'; currentAction = null;
     projectiles = []; sinkingEnemy = null; battleEnemy = null;
-    // Defensores segun tamano
-    const n = st.defMin + Math.floor(Math.random() * (st.defMax - st.defMin + 1));
+    // Defensores segun tamano; la defensa ESCALA con tu flota: +1 defensor por barco de flota (max 10)
+    const baseN = st.defMin + Math.floor(Math.random() * (st.defMax - st.defMin + 1));
+    const n = Math.min(10, baseN + fleet.length);
     enemies = [];
     for (let i = 0; i < n; i++) {
         let t;
@@ -2016,6 +2058,7 @@ function endPortBattle(win) {
     let msg = pb.mode === 'conquer' ? '🏴‍☠️ ¡PUERTO CONQUISTADO!' : '⚔️ ¡PUERTO SAQUEADO!';
     if (pb.mode === 'conquer') {
         conqueredPorts[pb.port.name] = { since: Date.now() };
+        conquerReturn = pb.port; // al continuar, regresas DENTRO del puerto conquistado
         saveGame(true);
     }
     endBattle(true, false, null, gold, rum, maps, msg);
@@ -2070,6 +2113,7 @@ function updatePortBattle() {
         }
         if (e.ramCD) e.ramCD--;
     }
+    separateShips(enemies, 70); // los defensores no se amontonan ni se traspasan (sin dano entre ellos)
     // Mortero del puerto (mediano y grande): dispara cada 5 segundos
     const st = PORT_BATTLE_STATS[pb.size];
     if (st.mortar > 0) {
@@ -2465,7 +2509,7 @@ function renderPortMenu(screen, msg, col) {
             h += say('"¿Atacar ' + p.name + '? Es un puerto ' + sizeName + ' (' + st.hp + ' HP)."')
                 + `<div class="port-option" onclick="startPortBattle(currentPort, 'attack')"><span>⚔️ Atacar (saquear)</span><span>${st.hp} HP</span></div>`
                 + `<div class="port-option" onclick="startPortBattle(currentPort, 'conquer')"><span>🏴‍☠️ Conquistar (tomarlo)</span><span>${st.hp} HP</span></div>`
-                + `<div class="npc-text" style="font-size:12px">Atacar baja tu reputación en este puerto. Conquistarlo te dará 100G cada 5 min.</div>`
+                + `<div class="npc-text" style="font-size:12px">Atacar baja tu reputación en este puerto. Conquistarlo te dará 100G cada 5 min. La defensa aumenta según los barcos de tu flota (${fleet.length}).</div>`
                 + `<div class="port-option active" onclick="renderPortMenu('main')"><span>🔙 Volver</span></div>`;
         }
     } else if (screen === 'shipyard') {
