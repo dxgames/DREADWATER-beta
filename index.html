@@ -1814,7 +1814,7 @@ function drawFullMap() {
     fleetShips.forEach(fs => {
         if (fs.hp <= 0) return;
         const mx = cx + fs.x * scale, my = cy + fs.y * scale;
-        drawMapSprite(mapCtx, fleetSpriteKey(fs.skinId), mx, my, 19 / z, fs.angle || 0, true, 1);
+        drawMapSprite(mapCtx, fleetSpriteKey(fs.skinId), mx, my, 13 / z, fs.angle || 0, true, 1);
     });
     if (rumorMark) { const mx = cx + rumorMark.x * scale, my = cy + rumorMark.y * scale; mapCtx.fillStyle = "red"; mapCtx.font = `bold ${16 / z}px Arial`; mapCtx.textAlign = "center"; mapCtx.fillText("X", mx, my + 5 / z); }
     if (destination) {
@@ -3090,7 +3090,7 @@ function update() {
             for (const nm of names) {
                 if (reconquest[nm]) continue; // en reconquista no genera oro
                 income += 100;
-                if (Math.random() < 0.15) startReconquest(nm);
+                if (Math.random() < 0.25) startReconquest(nm);
             }
             if (income > 0) { player.inventory.gold += income; showMsg('🏴‍☠️ Tus puertos conquistados generan +' + income + 'G.', '#f1c40f'); }
             saveGame(true);
@@ -3944,7 +3944,7 @@ function draw() {
         rocks.forEach(r => { const dx = (r.x - player.gX) * scale, dy = (r.y - player.gY) * scale; if (inMap(dx, dy)) drawMapSprite(ctx, 'rock', mid + dx, mid + dy, 13); });
         enemies.forEach(e => {
             const dx = (e.x - player.gX) * scale, dy = (e.y - player.gY) * scale; if (!inMap(dx, dy)) return;
-            if (e.type === 'kraken') drawMapSprite(ctx, 'krakenHead', mid + dx, mid + dy, 21);
+            if (e.type === 'kraken') drawMapSprite(ctx, 'krakenHead', mid + dx, mid + dy, 28);
             else drawMapSprite(ctx, SPR[e.type] || 'shipSmall', mid + dx, mid + dy, 16, e.angle || 0, true, e.type === 'ghost' && (Math.floor(gameTime * 10) % 2 !== 0) ? 0.3 : 1);
             if (e.huntTarget) { ctx.strokeStyle = 'red'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(mid + dx, mid + dy, 12, 0, Math.PI * 2); ctx.stroke(); ctx.font = '10px Arial'; ctx.fillText('🎯', mid + dx - 5, mid + dy - 14); }
         });
@@ -3952,7 +3952,7 @@ function draw() {
             if (fs.hp <= 0) return;
             const dx = (fs.x - player.gX) * scale, dy = (fs.y - player.gY) * scale;
             if (!inMap(dx, dy)) return;
-            drawMapSprite(ctx, fleetSpriteKey(fs.skinId), mid + dx, mid + dy, 16, fs.angle || 0, true, 1);
+            drawMapSprite(ctx, fleetSpriteKey(fs.skinId), mid + dx, mid + dy, 11, fs.angle || 0, true, 1);
         });
         drawTriangle(ctx, mid, mid, 6, player.angle);
         ctx.restore();
@@ -3980,11 +3980,11 @@ function draw() {
             ctx.globalAlpha = 0.5;
             ctx.save(); ctx.translate(ax, ay); ctx.rotate(aa);
             ctx.fillStyle = "#2ecc71"; ctx.strokeStyle = "#000"; ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(13, 12); ctx.lineTo(0, 6); ctx.lineTo(-13, 12); ctx.closePath();
+            ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(9, 9); ctx.lineTo(0, 4); ctx.lineTo(-9, 9); ctx.closePath();
             ctx.fill(); ctx.stroke();
             ctx.restore();
             ctx.font = "bold 13px sans-serif"; ctx.textAlign = "center"; ctx.strokeStyle = "black"; ctx.lineWidth = 3; ctx.fillStyle = "#2ecc71";
-            const ty = ay > H - 110 ? ay - 24 : ay + 26;
+            const ty = ay > H - 110 ? ay - 19 : ay + 21;
             ctx.strokeText(fmtDist(dF), ax, ty); ctx.fillText(fmtDist(dF), ax, ty);
             ctx.restore();
         });
