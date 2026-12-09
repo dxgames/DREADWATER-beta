@@ -87,6 +87,16 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
 .pop-msg{font-size:24px;font-weight:bold;color:#fff;text-shadow:2px 2px 0 #000;animation:fadeUp 4.5s forwards;margin-bottom:5px}
 /* PRIMER OFICIAL: bocadillo negro a la izquierda, debajo del HUD */
 #first-mate{position:absolute;top:64px;left:10px;max-width:72%;display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.88);border:2px solid #f1c40f;border-radius:12px;padding:6px 12px 6px 6px;z-index:70;pointer-events:none;transform:translateX(110vw);opacity:0;transition:transform .4s ease,opacity .4s ease}
+#achievements-screen{display:none;z-index:160}
+#achievements-screen.visible{display:flex;align-items:center;justify-content:center}
+.achievements-content{background:rgba(15,25,35,.97);border:2px solid #f1c40f;border-radius:14px;padding:18px 20px;width:min(92vw,480px);max-height:84vh;overflow-y:auto;text-align:center}
+#achievements-list{text-align:left;display:flex;flex-direction:column;gap:8px}
+.ach-item{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.06);border:1px solid #555;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.4}
+.ach-item.unlocked{border-color:#f1c40f;background:rgba(241,196,15,.08)}
+.ach-item.locked{opacity:.55}
+.ach-icon{font-size:26px;min-width:32px;text-align:center}
+#achievement-toast{position:absolute;top:14px;left:50%;transform:translate(-50%,-80px);background:rgba(0,0,0,.92);border:2px solid #f1c40f;border-radius:12px;padding:10px 18px;z-index:180;pointer-events:none;font-size:15px;text-align:center;max-width:88vw;opacity:0;transition:transform .4s ease,opacity .4s ease}
+#achievement-toast.visible{transform:translate(-50%,0);opacity:1}
 #first-mate.visible{transform:translateX(0);opacity:1}
 #first-mate.leaving{transform:translateX(-130%);opacity:0}
 #first-mate img{width:52px;height:52px;border-radius:8px;object-fit:cover;flex-shrink:0}
@@ -255,6 +265,7 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
         <button class="menu-btn btn-play" onclick="startGame()">JUGAR</button>
         <button class="menu-btn" onclick="showSettings()">AJUSTES</button>
         <button class="menu-btn" onclick="showHowTo()">CÓMO JUGAR</button>
+        <button class="menu-btn" onclick="showAchievements()">🏆 LOGROS</button>
         <button class="menu-btn" onclick="showAbout()">ACERCA DE</button>
     </div>
 </div>
@@ -434,6 +445,17 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
     <div style="display:flex;gap:10px;justify-content:center">
         <button class="btn-ui" style="padding:8px 18px;font-size:14px;margin-top:0;background:#c0392b" onclick="confirmDiceSurrender()">Sí, rendirme</button>
         <button class="btn-ui" style="padding:8px 18px;font-size:14px;margin-top:0;background:#27ae60" onclick="closeDiceSurrender()">Seguir jugando</button>
+    </div>
+</div>
+
+<div id="achievement-toast"></div>
+
+<div id="achievements-screen" class="ui-layer">
+    <div class="achievements-content">
+        <h2 style="color:#f1c40f;margin-bottom:4px">🏆 LOGROS</h2>
+        <div id="achievements-count" style="color:#bdc3c7;font-size:14px;margin-bottom:12px"></div>
+        <div id="achievements-list"></div>
+        <button class="btn-ui" style="margin-top:14px" onclick="closeAchievements()">▶ VOLVER</button>
     </div>
 </div>
 
@@ -931,6 +953,7 @@ function collectFloatChest(c) {
     c.active = false;
     const g = Math.floor(Math.random() * 151) + 50, rum = Math.floor(Math.random() * 4) + 2;
     player.inventory.gold += g; player.inventory.rum += rum;
+    stats.chests++; checkAchievements();
     addCaptainRep(2, true);
     showMsg(`💰 ¡Cofre flotante! +${g} ORO / +${rum} RON`, '#f1c40f'); sfx('coin');
 }
@@ -938,6 +961,7 @@ function rescueCastaway(c) {
     if (!c.active || !isPlayerStopped()) return;
     c.active = false;
     player.inventory.gold += 20;
+    stats.castaways++; checkAchievements();
     addCaptainRep(5);
     showMsg('🛟 ¡Rescataste a un náufrago! +20 ORO y tu fama crece.', '#2ecc71'); sfx('coin');
 }
@@ -1244,7 +1268,7 @@ function saveGame(silent) {
     const savedTreasures = treasureSites.filter(t => t.active && !t.missionLoot);
     const d = { gold: developerMode && Number.isFinite(developerBaseGold) ? developerBaseGold : player.inventory.gold, rum: player.inventory.rum, spawnX: player.savedPos.x, spawnY: player.savedPos.y,
         port: player.spawnPort, upgrades: player.upgrades, maps: player.mapCount, treasures: savedTreasures, wrecks: wrecks, rumor: rumorMark, visited: visitedPorts, mission: null,
-        bounty: bounty, ownedSkins: player.ownedSkins, equippedSkin: player.equippedSkin, krakenEvent: krakenEventActive, krakenWins: krakenWins, repairKits: player.repairKits, captainRep: captainRep, portRep: portRep, ammo: player.ammo, conquered: conqueredPorts, reconquest: reconquest, fleet: fleet };
+        bounty: bounty, ownedSkins: player.ownedSkins, equippedSkin: player.equippedSkin, krakenEvent: krakenEventActive, krakenWins: krakenWins, repairKits: player.repairKits, captainRep: captainRep, portRep: portRep, ammo: player.ammo, conquered: conqueredPorts, reconquest: reconquest, fleet: fleet, stats: stats, achievements: unlockedAchievements };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) {}
     if (!silent) showMsg("¡CHECKPOINT GUARDADO!", "#2ecc71");
 }
@@ -1276,6 +1300,8 @@ function loadGame() {
     krakenEventActive = !!d.krakenEvent; krakenWins = n(d.krakenWins, 0);
     player.repairKits = Math.max(0, Math.min(3, n(d.repairKits, 0)));
     player.ammo = Math.max(0, Math.min(AMMO_MAX, n(d.ammo, 50)));
+    stats = Object.assign({ shipsSunk: 0, treasures: 0, wrecksLooted: 0, castaways: 0, chests: 0, ghostSunk: false, hunterSunk: false, royalSunk: false, maxGold: 0, sailed: false }, (d.stats && typeof d.stats === 'object') ? d.stats : {});
+    unlockedAchievements = (d.achievements && typeof d.achievements === 'object') ? d.achievements : {};
     conqueredPorts = (d.conquered && typeof d.conquered === 'object') ? d.conquered : {};
     reconquest = (d.reconquest && typeof d.reconquest === 'object') ? d.reconquest : {};
     for (const nm of Object.keys(reconquest)) {
@@ -1420,6 +1446,11 @@ function spawnHuntTarget(m) {
     enemies.push({ x: player.gX + Math.cos(a) * d, y: player.gY + Math.sin(a) * d, angle: Math.random() * Math.PI * 2, hp, maxHp: hp, size, type: m.ship, reload: 60, canFlee: m.ship !== 'big', speed: spd, ai: 'sail', aiTimer: 360, wanderA: 0, threeWay: false, foe: null, huntTarget: true, targetId: m.targetId });
 }
 function onShipSunk(e) { // caza: hundir al objetivo marcado y volver al puerto de origen a cobrar
+    stats.shipsSunk++;
+    if (e.type === 'ghost') stats.ghostSunk = true;
+    if (e.type === 'hunter') stats.hunterSunk = true;
+    if (e.type === 'marina') stats.royalSunk = true;
+    checkAchievements();
     if (activeMission && activeMission.kind === 'caza' && e.targetId === activeMission.targetId) {
         activeMission.sunk = true;
         const op = ports.find(q => q.name === activeMission.originPort);
@@ -1813,7 +1844,7 @@ function drawFullMap() {
         if (t.active) { mapCtx.font = `bold ${14 / z}px Arial`; mapCtx.textAlign = "center"; mapCtx.lineWidth = 2 / z; mapCtx.strokeStyle = 'rgba(0,0,0,0.8)'; mapCtx.strokeText('X', mx, my + 5 / z); mapCtx.fillStyle = t.missionLoot ? '#fff200' : 'red'; mapCtx.fillText('X', mx, my + 5 / z); }
     });
     // (las rocas ya no se dibujan en el mapa ampliado)
-    wrecks.forEach(w => { if (w.state !== 'sinking') drawMapSprite(mapCtx, 'wreck', cx + w.x * scale, cy + w.y * scale, 17 / z, w.angle || 0, true, w.alpha ?? 1); });
+    wrecks.forEach(w => { if (w.state !== 'sinking') drawMapSprite(mapCtx, 'wreck', cx + w.x * scale, cy + w.y * scale, 12 / z, w.angle || 0, true, w.alpha ?? 1); });
     enemies.forEach(e => {
         const mx = cx + e.x * scale, my = cy + e.y * scale;
         if (e.type === 'kraken') drawMapSprite(mapCtx, 'krakenHead', mx, my, 34 / z);
@@ -1889,6 +1920,82 @@ function officerSay(text) {
     }, 4500);
 }
 let lastSightedSay = -999, lastFireSay = -999; // enfriamientos del oficial (gameTime)
+// ---------------- LOGROS ----------------
+let stats = { shipsSunk: 0, treasures: 0, wrecksLooted: 0, castaways: 0, chests: 0, ghostSunk: false, hunterSunk: false, royalSunk: false, maxGold: 0, sailed: false };
+let unlockedAchievements = {};
+const ACHIEVEMENTS = [
+    // Faciles (para el jugador casual)
+    { id: 'firstSail', icon: '⚓', name: 'Primera travesía', desc: 'Zarpa por primera vez', reward: 100, check: () => stats.sailed },
+    { id: 'firstWreck', icon: '💀', name: 'Primer botín', desc: 'Saquea tu primer naufragio', reward: 150, check: () => stats.wrecksLooted >= 1 },
+    { id: 'firstKill', icon: '⚔️', name: 'Primera sangre', desc: 'Hunde tu primer barco enemigo', reward: 200, check: () => stats.shipsSunk >= 1 },
+    { id: 'firstTreasure', icon: '💎', name: 'Cazatesoros', desc: 'Desentierra tu primer tesoro', reward: 200, check: () => stats.treasures >= 1 },
+    { id: 'firstPort', icon: '🏝️', name: 'Explorador', desc: 'Descubre tu primer puerto', reward: 150, check: () => visitedPorts.length >= 1 },
+    { id: 'firstChest', icon: '💰', name: 'Cofre a la deriva', desc: 'Recoge tu primer cofre flotante', reward: 150, check: () => stats.chests >= 1 },
+    { id: 'firstRescue', icon: '🛟', name: 'Buen samaritano', desc: 'Rescata a tu primer náufrago', reward: 150, check: () => stats.castaways >= 1 },
+    // Medios
+    { id: 'kills10', icon: '⚔️', name: 'Cazador', desc: 'Hunde 10 barcos enemigos', reward: 500, check: () => stats.shipsSunk >= 10 },
+    { id: 'treasures5', icon: '💎', name: 'Buscador de tesoros', desc: 'Desentierra 5 tesoros', reward: 500, check: () => stats.treasures >= 5 },
+    { id: 'firstConquest', icon: '🏴‍☠️', name: 'Conquistador', desc: 'Conquista tu primer puerto', reward: 1000, check: () => Object.keys(conqueredPorts).length >= 1 },
+    { id: 'rankCorsair', icon: '🎖️', name: 'Corsario', desc: 'Alcanza el rango Corsario', reward: 750, check: () => captainRep >= 40 },
+    { id: 'rankCaptain', icon: '🎖️', name: 'Capitán', desc: 'Alcanza el rango Capitán', reward: 1000, check: () => captainRep >= 60 },
+    { id: 'ghostSunk', icon: '👻', name: 'Cazafantasmas', desc: 'Hunde al Fantasma', reward: 2000, check: () => stats.ghostSunk },
+    { id: 'hunterSunk', icon: '🏹', name: 'Cazador de cazadores', desc: 'Hunde al Cazador', reward: 1500, check: () => stats.hunterSunk },
+    { id: 'fleet3', icon: '🚢', name: 'Flota en marcha', desc: 'Ten 3 barcos en tu flota', reward: 750, check: () => fleet.length >= 3 },
+    // Dificiles
+    { id: 'rankLegend', icon: '🎖️', name: 'Leyenda del Mar', desc: 'Alcanza el rango Leyenda del Mar', reward: 3000, check: () => captainRep >= 80 },
+    { id: 'kills50', icon: '⚔️', name: 'Destructor', desc: 'Hunde 50 barcos enemigos', reward: 2500, check: () => stats.shipsSunk >= 50 },
+    { id: 'conquest3', icon: '🏴‍☠️', name: 'Señor de los mares', desc: 'Conquista 3 puertos', reward: 3000, check: () => Object.keys(conqueredPorts).length >= 3 },
+    { id: 'bigPorts4', icon: '👑', name: 'Rey de los puertos', desc: 'Conquista los 4 puertos grandes', reward: 5000, check: () => Object.keys(conqueredPorts).filter(nm => { const pp = ports.find(q => q.name === nm); return pp && pp.type === 'big'; }).length >= 4 },
+    { id: 'kraken1', icon: '🐙', name: 'Cazador del Kraken', desc: 'Vence al Kraken', reward: 5000, check: () => krakenWins >= 1 },
+    { id: 'kraken2', icon: '🐙', name: 'Azote del Abismo', desc: 'Vence al Kraken por segunda vez', reward: 7500, check: () => krakenWins >= 2 },
+    { id: 'royalSunk', icon: '⚓', name: 'Cazador de la Marina', desc: 'Hunde un barco de la Marina Real', reward: 2500, check: () => stats.royalSunk },
+    { id: 'rich50k', icon: '💰', name: 'Millonario', desc: 'Ten 50,000 de oro a la vez', reward: 5000, check: () => stats.maxGold >= 50000 }
+];
+let achToastQueue = [], achToastTimer = null;
+function showAchievementToast(a) {
+    achToastQueue.push(a);
+    if (achToastQueue.length === 1) displayNextAchToast();
+}
+function displayNextAchToast() {
+    const a = achToastQueue[0];
+    if (!a) return;
+    const el = $('achievement-toast');
+    if (!el) { achToastQueue.shift(); return; }
+    el.innerHTML = `🏆 <b>¡LOGRO DESBLOQUEADO!</b><br>${a.icon} <b>${a.name}</b> — ${a.desc}<br><span style="color:#f1c40f">+${a.reward} ORO</span>`;
+    el.classList.add('visible');
+    if (achToastTimer) clearTimeout(achToastTimer);
+    achToastTimer = setTimeout(() => {
+        el.classList.remove('visible');
+        achToastQueue.shift();
+        if (achToastQueue.length) setTimeout(displayNextAchToast, 450);
+    }, 4000);
+}
+function unlockAchievement(a) {
+    if (unlockedAchievements[a.id]) return;
+    unlockedAchievements[a.id] = true;
+    player.inventory.gold += a.reward;
+    showAchievementToast(a);
+    sfx('coin');
+    saveGame(true);
+}
+function checkAchievements() {
+    if (player.isSailing) stats.sailed = true;
+    if (player.inventory.gold > stats.maxGold) stats.maxGold = player.inventory.gold;
+    for (const a of ACHIEVEMENTS) {
+        if (!unlockedAchievements[a.id] && a.check()) unlockAchievement(a);
+    }
+}
+function showAchievements() { hideAllMenus(); renderAchievements(); $('achievements-screen').classList.add('visible'); }
+function closeAchievements() { $('achievements-screen').classList.remove('visible'); ui.mainMenu.classList.add('visible'); }
+function renderAchievements() {
+    const un = Object.keys(unlockedAchievements).length;
+    $('achievements-count').innerText = `${un} / ${ACHIEVEMENTS.length} desbloqueados`;
+    $('achievements-list').innerHTML = ACHIEVEMENTS.map(a => {
+        const ok = !!unlockedAchievements[a.id];
+        return `<div class="ach-item ${ok ? 'unlocked' : 'locked'}"><span class="ach-icon">${ok ? a.icon : '🔒'}</span><div><b>${a.name}</b><br><span>${a.desc}</span><br><span style="color:#f1c40f">+${a.reward} ORO</span></div></div>`;
+    }).join('');
+}
+let lastAchCheck = -999;
 function showMsg(text, color) {
     const el = document.createElement('div'); el.className = 'pop-msg'; el.innerText = text; el.style.color = color || 'white';
     $('msg-area').appendChild(el); setTimeout(() => el.remove(), 4500);
@@ -3036,6 +3143,7 @@ function inspectWreck(w) {
         addCaptainRep(2, true);
         if (Math.random() < 0.15) { player.mapCount++; showMsg("¡MAPA ENCONTRADO!", "#9b59b6"); }
         if (player.repairKits < 3 && Math.random() < 0.15) { player.repairKits++; showMsg("🧰 ¡KIT DE REPARACIÓN ENCONTRADO!", "#2ecc71"); }
+        stats.wrecksLooted++; checkAchievements();
         showMsg(`+${g} ORO / +${rum} RON`, "#f1c40f"); sfx('coin'); officerSayKind('wreckLoot');
     } else {
         officerSayKind('wreckEmpty');
@@ -3071,6 +3179,7 @@ function dig(t) {
     }
     const g = Math.floor(Math.random() * 4501) + 500;
     player.inventory.gold += g; player.inventory.rum += 20; t.active = false; player.mapCount--;
+    stats.treasures++; checkAchievements();
     addCaptainRep(3, true);
     if (Math.random() < 0.1) { player.mapCount++; showMsg("¡OTRO MAPA ENCONTRADO!", "#9b59b6"); }
     showMsg(`+${g} ORO / +20 RON`, "#f1c40f"); sfx('coin');
@@ -3161,6 +3270,7 @@ function update() {
         }
     }
     updateFleetShips();
+    if (gameTime - lastAchCheck > 6) { lastAchCheck = gameTime; checkAchievements(); }
     collideFleet();
     // Boton del kit: solo con kits y vida por debajo del maximo (navegando o en batalla)
     if (ui.repairKitBtn) {
@@ -3779,7 +3889,7 @@ function draw() {
     });
     islands.forEach(i => { const p = getScr(i.x, i.y); if (vis(p, 200)) drawSprite('island', p.x, p.y, i.radius * 2.6, 0, 1, true, FB.island); });
     treasureSites.forEach(t => { const p = getScr(t.x, t.y); if (vis(p, 200)) drawSprite('island', p.x, p.y, t.radius * 2.6, 0, 1, true, FB.island); });
-    wrecks.forEach(w => { const p = getScr(w.x, w.y); if (vis(p, 200)) { const sc = w.scale ?? 1, al = w.alpha ?? 1; drawSprite('wreck', p.x, p.y, 90 * sc, w.angle, al, true, FB.wreck); if (w.state === 'uninspected') { ctx.font = "16px Arial"; ctx.textAlign = "center"; ctx.fillText("💀", p.x, p.y - 48); } } });
+    wrecks.forEach(w => { const p = getScr(w.x, w.y); if (vis(p, 200)) { const sc = w.scale ?? 1, al = w.alpha ?? 1; drawSprite('wreck', p.x, p.y, 65 * sc, w.angle, al, true, FB.wreck); if (w.state === 'uninspected') { ctx.font = "16px Arial"; ctx.textAlign = "center"; ctx.fillText("💀", p.x, p.y - 48); } } });
     rocks.forEach(r => { const p = getScr(r.x, r.y); if (vis(p, 120)) drawSprite('rock', p.x, p.y, r.size * 2, 0, 1, true, FB.rock); });
     floatChests.forEach(c => { if (!c.active) return; const p = getScr(c.x, c.y); if (vis(p, 120)) { ctx.font = "28px Arial"; ctx.textAlign = "center"; ctx.fillText("💰", p.x, p.y + 10); } });
     castaways.forEach(c => { if (!c.active) return; const p = getScr(c.x, c.y); if (vis(p, 120)) { ctx.font = "28px Arial"; ctx.textAlign = "center"; ctx.fillText("🛟", p.x, p.y + 10); } });
@@ -3996,7 +4106,7 @@ function draw() {
             }
             ctx.restore();
         });
-        wrecks.forEach(w => { if (w.state === 'sinking') return; const dx = (w.x - player.gX) * scale, dy = (w.y - player.gY) * scale; if (inMap(dx, dy)) { const wi = sprites.wreck; if (wi && wi.complete && wi.naturalWidth > 0) { ctx.save(); ctx.translate(mid + dx, mid + dy); ctx.rotate(w.angle || 0); ctx.globalAlpha = w.alpha ?? 1; ctx.drawImage(wi, -8, -8, 16, 16); ctx.restore(); } else { ctx.font = "10px Arial"; ctx.fillText(w.state === 'uninspected' ? "💀" : "⚓", mid + dx - 5, mid + dy + 4); } } });
+        wrecks.forEach(w => { if (w.state === 'sinking') return; const dx = (w.x - player.gX) * scale, dy = (w.y - player.gY) * scale; if (inMap(dx, dy)) { const wi = sprites.wreck; if (wi && wi.complete && wi.naturalWidth > 0) { ctx.save(); ctx.translate(mid + dx, mid + dy); ctx.rotate(w.angle || 0); ctx.globalAlpha = w.alpha ?? 1; ctx.drawImage(wi, -5.5, -5.5, 11, 11); ctx.restore(); } else { ctx.font = "10px Arial"; ctx.fillText(w.state === 'uninspected' ? "💀" : "⚓", mid + dx - 5, mid + dy + 4); } } });
         if (rumorMark) { const dx = (rumorMark.x - player.gX) * scale, dy = (rumorMark.y - player.gY) * scale; if (inMap(dx, dy)) { ctx.fillStyle = "red"; ctx.font = "bold 12px Arial"; ctx.fillText("X", mid + dx - 4, mid + dy + 4); } }
         islands.forEach(i => { const dx = (i.x - player.gX) * scale, dy = (i.y - player.gY) * scale; if (inMap(dx, dy)) drawMapSprite(ctx, 'island', mid + dx, mid + dy, 16); });
         // (las rocas ya no se dibujan en el minimapa)
