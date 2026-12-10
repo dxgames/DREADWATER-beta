@@ -646,6 +646,11 @@ let searchOrder = null; // { timer, port } orden de busqueda de la Marina Real
 let portBattle = null; // {port, mode, hp, maxHp, size, mortarTimer, x, y}
 let conqueredPorts = {}; // nombre -> {since} puertos conquistados (bandera pirata, oro pasivo)
 let reconquest = {}; // nombre -> true, puerto conquistado en modo reconquista
+let parkedReconquest = []; // flotas de reconquista guardadas aparte durante batallas de arena
+let foughtReconquestShip = null; // barco de reconquista contra el que se pelea en la arena (si se gana, no vuelve)
+function parkReconquestShips(except) {
+    for (const e of enemies) if (e.reconquest && e !== except) parkedReconquest.push(e);
+}
 let conquestTimer = 0; // frames hasta el proximo ciclo de oro pasivo / reconquista (5 min = 18000)
 // === FLOTA 0.8.0 ===
 let fleet = []; // {skinId, order} order: 'follow' (seguir) | 'reinforce' (refuerzo)
@@ -680,6 +685,16 @@ function removeFleet(skinId) {
     fleet = fleet.filter(f => f.skinId !== skinId);
     fleetShips = fleetShips.filter(f => f.skinId !== skinId);
     saveGame(true); renderPortMenu('fleet', 'Barco retirado de la flota.', '#f1c40f');
+}
+function loseFleetShip(skinId) {
+    // Si un barco de la flota muere, se PIERDE: hay que comprarlo o desbloquearlo de nuevo
+    const sk = SHIP_SKINS.find(s => s.id === skinId);
+    fleet = fleet.filter(f => f.skinId !== skinId);
+    fleetShips = fleetShips.filter(fs => fs.skinId !== skinId);
+    if (skinId !== 'original') player.ownedSkins = player.ownedSkins.filter(id => id !== skinId);
+    showMsg(`💀 ¡Perdiste el barco ${sk ? sk.name : skinId}! Tendrás que comprarlo o desbloquearlo de nuevo.`, '#c0392b');
+    sfx('sink');
+    saveGame(true);
 }
 function spawnFleetShip(f, x, y) {
     return { skinId: f.skinId, order: f.order, hp: FLEET_HP, maxHp: FLEET_HP, x, y, angle: player.angle, reload: 60 };
@@ -905,12 +920,13 @@ function updateFleetShips() {
     }
     separateShips(fleetShips, 70); // la flota no se amontona ni se traspasa
     enforceFleetPortHitbox();
+    for (const fs of fleetShips.filter(fs => fs.hp <= 0)) loseFleetShip(fs.skinId); // un barco de flota hundido se pierde para siempre
     fleetShips = fleetShips.filter(fs => fs.hp > 0);
 }
 const PORT_BATTLE_STATS = {
-    small: { hp: 2000, mortar: 0,  defMin: 3, defMax: 5, defPool: ['normal','balandra','corbeta','canonero'], defMed: 1 },
-    med:   { hp: 3000, mortar: 10, defMin: 4, defMax: 6, defPool: ['normal','balandra','corbeta','canonero','med','bergantin','goleta','carabela'], defMed: 0 },
-    big:   { hp: 5000, mortar: 20, defMin: 4, defMax: 6, defPool: ['big','galeon','fragata','med','bergantin','goleta','carabela'], defMed: 0 },
+    small: { hp: 1500, mortar: 0,  defMin: 3, defMax: 5, defPool: ['normal','balandra','corbeta','canonero'], defMed: 1 },
+    med:   { hp: 2200, mortar: 10, defMin: 4, defMax: 6, defPool: ['normal','balandra','corbeta','canonero','med','bergantin','goleta','carabela'], defMed: 0 },
+    big:   { hp: 3500, mortar: 20, defMin: 4, defMax: 6, defPool: ['big','galeon','fragata','med','bergantin','goleta','carabela'], defMed: 0 },
 };
 function portBattleSizeName(t) { return t === 'small' ? 'Pequeño' : t === 'med' ? 'Mediano' : 'Grande'; }
 let floatChests = [], whirlpools = [], castaways = [];
@@ -942,6 +958,11 @@ function portPriceMult() {
     if (r <= 30) return 1.10;
     return 1;
 }
+// Precios de tienda ajustados por reputación: la etiqueta muestra exactamente lo mismo que se cobra
+const portKitPrice = () => Math.max(1, Math.round(200 * portPriceMult()));
+const portUpgradePrice = cost => Math.max(1, Math.round(cost * portPriceMult()));
+const portWeaponPrice = () => Math.max(1, Math.round(1100 * portPriceMult()));
+const portMapPrice = () => Math.max(1, Math.round(1000 * portPriceMult()));
 // --- Orden de busqueda: la Marina Real te caza ---
 function spawnRoyalShip() {
     if (enemies.filter(e => e.type === 'marina' && e.bounty).length >= 2) return;
@@ -1369,7 +1390,8 @@ function loadGame() {
     player.ammo = Math.max(0, Math.min(AMMO_MAX, n(d.ammo, 50)));
     stats = Object.assign({ shipsSunk: 0, treasures: 0, wrecksLooted: 0, castaways: 0, chests: 0, ghostSunk: false, hunterSunk: false, royalSunk: false, maxGold: 0, sailed: false }, (d.stats && typeof d.stats === 'object') ? d.stats : {});
     unlockedAchievements = (d.achievements && typeof d.achievements === 'object') ? d.achievements : {};
-    story = Object.assign({ mission: 1, fragments: {}, act1Done: false, ultratumbaNight: false }, (d.story && typeof d.story === 'object') ? d.story : {});
+    story = Object.assign({ mission: 1, fragments: {}, act1Done: false }, (d.story && typeof d.story === 'object') ? d.story : {});
+    delete story.ultratumbaNight; // M4 ya no es "sobrevivir la noche": el flag viejo no se usa
     conqueredPorts = (d.conquered && typeof d.conquered === 'object') ? d.conquered : {};
     reconquest = (d.reconquest && typeof d.reconquest === 'object') ? d.reconquest : {};
     for (const nm of Object.keys(reconquest)) {
@@ -1516,9 +1538,11 @@ function spawnHuntTarget(m) {
 function onShipSunk(e) { // caza: hundir al objetivo marcado y volver al puerto de origen a cobrar
     stats.shipsSunk++;
     if (e.type === 'ghost') stats.ghostSunk = true;
-    // HISTORIA M3: Fragmento 3 solo si se hunde al Fantasma en noche de Ultratumba
-    if (e.type === 'ghost' && ultratumba && story.mission === 3 && !story.fragments[3]) {
-        giveFragment(3);
+    // HISTORIA M3+M4: Fragmento 3 y Acto 1 solo si se hunde al Fantasma en noche de Ultratumba.
+    // La M4 se completa SI O SI derrotando al Fantasma en batalla durante la Ultratumba; no hay otra forma.
+    if (e.type === 'ghost' && ultratumba && !story.act1Done) {
+        if (story.mission === 3 && !story.fragments[3]) giveFragment(3); // avanza a M4
+        if (story.mission === 4) completeStoryMission(4); // el Fantasma cayó en Ultratumba: Acto 1 completo
     }
     if (e.type === 'hunter') stats.hunterSunk = true;
     if (e.type === 'marina') stats.royalSunk = true;
@@ -2004,11 +2028,11 @@ const STORY_MISSIONS = [
     { id: 1, act: 1, name: 'La maldición de Desesperanza', desc: 'Escucha al viejo marinero en la taberna de Desesperanza.' },
     { id: 2, act: 1, name: 'El mapa roto', desc: 'Encuentra el Fragmento 2 en un naufragio cerca de una isla rocosa. El primer oficial dice que el Rey escondía sus cosas cerca de las rocas.' },
     { id: 3, act: 1, name: 'El barco fantasma', desc: 'Hunde al Fantasma durante una noche de Ultratumba. Solo así suelta su fragmento.' },
-    { id: 4, act: 1, name: 'Las señales', desc: 'Sobrevive a una noche de Ultratumba.' },
+    { id: 4, act: 1, name: 'La última señal', desc: 'Derrota al Fantasma durante una noche de Ultratumba. Solo así se completa el Acto 1.' },
 ];
 const STORY_FRAG_NAMES = { 1: 'El mapa del viejo', 2: 'El cofre del naufragio', 3: 'El mapa del Fantasma', 4: 'La bóveda del puerto', 5: 'El corazón del Kraken' };
 const STORY_FRAG2_CHANCE = 0.15; // Fragmento 2: baja probabilidad por naufragio cerca de roca
-let story = { mission: 1, fragments: {}, act1Done: false, ultratumbaNight: false };
+let story = { mission: 1, fragments: {}, act1Done: false };
 let pendingStory = null;
 let legendReturn = 'menu';
 const ACHIEVEMENTS = [
@@ -2091,23 +2115,19 @@ function giveFragment(n) {
 function advanceStory() {
     if (story.mission === 1) { story.mission = 2; officerSay('Busca cerca de las rocas, capitán. El Rey escondía sus cosas donde nadie se atreve a navegar.'); }
     else if (story.mission === 2) { story.mission = 3; officerSay('El Fantasma solo suelta su fragmento en una noche de Ultratumba, capitán. Tiene que ser cuando el mar esté muerto.'); }
-    else if (story.mission === 3) { story.mission = 4; officerSay('Esta noche el mar está muerto, capitán. Si sobrevivimos a la Ultratumba, sabremos que estamos en el camino.'); }
+    else if (story.mission === 3) { story.mission = 4; officerSay('¡El Fantasma cayó en la Ultratumba, capitán! Esa era la última señal.'); }
     saveGame(true);
 }
 function completeStoryMission(id) {
     if (story.mission !== id) return;
     if (id === 4) {
-        story.act1Done = true; story.mission = 5; story.ultratumbaNight = false;
+        story.act1Done = true; story.mission = 5;
         addCaptainRep(10);
         showMsg('📖 ¡ACTO 1 COMPLETADO! La historia continúa en la 0.9.0…', '#f1c40f');
         sfx('coin'); saveGame(true);
         return;
     }
     advanceStory();
-}
-function storyCheckUltratumbaEnd() {
-    // M4: sobrevivir una noche de Ultratumba (se llama al terminar la noche, por temporizador o al amanecer)
-    if (story.mission === 4 && story.ultratumbaNight) completeStoryMission(4);
 }
 function storyDialog() {
     // M1: el viejo marinero en la taberna de Desesperanza
@@ -2131,7 +2151,7 @@ function renderLegend() {
     let h = '';
     if (story.act1Done) {
         h += `<div style="color:#2ecc71;font-size:16px;margin-bottom:8px">✅ ACTO 1 COMPLETADO</div>`;
-        h += `<div style="color:#bdc3c7;font-size:14px;line-height:1.5;margin-bottom:10px">Sobreviviste a la noche de Ultratumba y el camino está claro. La historia continúa en la 0.9.0 — Acto 2: La República.</div>`;
+        h += `<div style="color:#bdc3c7;font-size:14px;line-height:1.5;margin-bottom:10px">Derrotaste al Fantasma en la noche de Ultratumba y el camino está claro. La historia continúa en la 0.9.0 — Acto 2: La República.</div>`;
     } else {
         const cur = storyCurrent();
         if (cur) {
@@ -2501,6 +2521,7 @@ function startBattle(e) {
     projectiles = []; sinkingEnemy = null;
     battleEnemy = { ...e, x: 100000, y: 99600, angle: Math.PI, reload: 60, bai: (shipCat(e.type) === 'small' && shipDef(e.type).canFlee !== false) ? 'flee' : 'fight', baiTimer: 300, orbitDir: Math.random() < 0.5 ? 1 : -1, bounceX: 0, bounceY: 0 };
     fleetShips = fleet.filter(f => f.order === 'follow').map((f, i) => spawnFleetShip(f, 100000 + Math.cos(i * 2.1) * 200, 100000 + Math.sin(i * 2.1) * 200));
+    foughtReconquestShip = e.reconquest ? e : null; parkReconquestShips(e); // la reconquista sobrevive a la batalla
     enemies = [battleEnemy]; setCannonsActive(true); officerSayKind('attack');
     ui.btnShootF.style.visibility = player.upgrades.frontCannon ? 'visible' : 'hidden';
     ui.btnShootB.style.visibility = player.upgrades.rearCannon ? 'visible' : 'hidden';
@@ -2539,6 +2560,13 @@ function triggerSinking(win) {
     }
     else if (t === 'hunter') { gold = 2000; rum = Math.floor(Math.random() * 11) + 10; maps = 1; }
     else { const sd = shipDef(t); gold = sd.gold; rum = Math.floor(Math.random() * (sd.rum[1] - sd.rum[0] + 1)) + sd.rum[0]; if (Math.random() < sd.mapP) maps = 1; }
+    addCaptainRep(5, true); // hundir un barco en arena también da reputación de capitán
+    if (battleEnemy.merchant) { // mercante hundido en arena: mismo bonus que en mar abierto
+        gold += 100;
+        let bp = null, bd = 1e9;
+        ports.forEach(p => { const dd = dist(player.savedPosBattle.x, player.savedPosBattle.y, p.x, p.y); if (dd < bd) { bd = dd; bp = p; } });
+        if (bp) addPortRep(bp.name, -5);
+    }
     if (maps > 0) { player.mapCount += maps; showMsg("¡MAPA ENCONTRADO!", "#9b59b6"); }
     battleEnemy = null; enemies = [];
     setTimeout(() => endBattle(true, false, null, gold, rum, maps, msg), 3000);
@@ -2589,17 +2617,17 @@ function endBattle(win, escaped, whoEscaped, gold = 0, rum = 0, maps = 0, winMsg
         }
         player.speed = 0; player.isSailing = false; player.bounceX = 0; player.bounceY = 0;
         ui.anchorBtn.classList.remove('sailing');
-        enemies = []; rocks = []; islands = []; projectiles = []; roamingSinkingShips = []; sinkingEnemy = null; battleEnemy = null; portBattle = null; fleetShips = []; resolving = false;
+        const _rcNow = enemies.filter(e => e.reconquest); // reconquistas que empezaron durante la batalla
+        enemies = parkedReconquest.concat(_rcNow); parkedReconquest = []; // la reconquista vuelve al mar tras la batalla
+        if (foughtReconquestShip && !win) enemies.push(foughtReconquestShip); // si escapaste o perdiste, ese barco sigue en su flota
+        foughtReconquestShip = null;
+        rocks = []; islands = []; projectiles = []; roamingSinkingShips = []; sinkingEnemy = null; battleEnemy = null; portBattle = null; fleetShips = []; resolving = false;
         keys.Left = keys.Right = false;
         ui.resultScreen.classList.remove('visible');
-        if (win && returnPort) {
-            playDayNightMusic();
-            enterPort(returnPort);
-        } else {
-            gameState = STATE.ROAMING;
-            ui.controls.style.display = 'flex';
-            playDayNightMusic();
-        }
+        // Tras ganar una batalla de puerto NO se abre el menú del puerto: apareces en el mar, junto al puerto ya conquistado
+        gameState = STATE.ROAMING;
+        ui.controls.style.display = 'flex';
+        playDayNightMusic();
     };
 }
 
@@ -2623,6 +2651,7 @@ function startPortBattle(port, mode) {
     // Defensores segun tamano; la defensa ESCALA con tu flota: +1 defensor por barco de flota (max 10)
     const baseN = st.defMin + Math.floor(Math.random() * (st.defMax - st.defMin + 1));
     const n = Math.min(10, baseN + fleet.length);
+    foughtReconquestShip = null; parkReconquestShips(null); // la reconquista sobrevive a la batalla
     enemies = [];
     for (let i = 0; i < n; i++) {
         let t;
@@ -2821,12 +2850,18 @@ function startKrakenBattle() {
     projectiles = []; sinkingEnemy = null;
     const tentacles = [];
     for (let i = 0; i < 8; i++) tentacles.push(makeKrakenTentacle(i * Math.PI / 4));
+    // El Kraken se fortalece con tu flota: +10% vida, +5% velocidad y +10% fuerza por cada barco de flota que entra a la pelea
+    const nFleetK = fleet.filter(f => f.order === 'follow').length;
+    const kScale = { hp: 1 + nFleetK * 0.10, spd: 1 + nFleetK * 0.05, dmg: 1 + nFleetK * 0.10 };
     battleEnemy = {
         type: 'kraken', x: 100000, y: 99600, angle: Math.PI,
-        hp: KRAKEN_CFG.p1Hp, maxHp: KRAKEN_CFG.p1Hp, phase: 1, size: 60,
+        hp: Math.round(KRAKEN_CFG.p1Hp * kScale.hp), maxHp: Math.round(KRAKEN_CFG.p1Hp * kScale.hp), phase: 1, size: 60,
         speed: 0.28, reload: 9999, noEscape: true, canFlee: false,
-        tentacles, grabStage: 0, resurrect: 0, orbitDir: 1, bounceX: 0, bounceY: 0
+        tentacles, grabStage: 0, resurrect: 0, orbitDir: 1, bounceX: 0, bounceY: 0,
+        kScale, p2Hp: Math.round(KRAKEN_CFG.p2Hp * kScale.hp)
     };
+    if (nFleetK > 0) showMsg(`🐙 ¡El Kraken se enfurece con tu flota! Más vida, más rápido, más fuerte.`, '#8e44ad');
+    foughtReconquestShip = null; parkReconquestShips(null); // la reconquista sobrevive a la batalla
     enemies = [battleEnemy];
     fleetShips = fleet.filter(f => f.order === 'follow').map((f, i) => spawnFleetShip(f, 100000 + Math.cos(i * 2.1) * 200, 100000 + Math.sin(i * 2.1) * 200));
     setCannonsActive(true);
@@ -2838,7 +2873,7 @@ function startKrakenBattle() {
 function krakenCheckPhase(b) {
     if (!b || b.type !== 'kraken') { triggerSinking(true); return; }
     if (b.phase === 1 && b.hp <= 0) {
-        b.hp = 1; b.resurrect = 600; b.maxHp = KRAKEN_CFG.p2Hp; // 10 s hundido; la vida se regenera poco a poco
+        b.hp = 1; b.resurrect = 600; b.maxHp = b.p2Hp || KRAKEN_CFG.p2Hp; // 10 s hundido; la vida se regenera poco a poco
         sfx('kraken'); // rugido de 10 s durante el hundimiento
         krakenGrabbed = false; hideKrakenGrab();
         b.tentacles.forEach(t => { t.state = 'idle'; t.t = 0; });
@@ -2852,9 +2887,10 @@ function updateKraken(b, dToP) {
     if (b.resurrect > 0) {
         b.resurrect--;
         // La vida se regenera poco a poco mientras está hundido
-        b.hp = Math.min(KRAKEN_CFG.p2Hp, b.hp + (KRAKEN_CFG.p2Hp - 1) / 600);
+        const p2 = b.p2Hp || KRAKEN_CFG.p2Hp;
+        b.hp = Math.min(p2, b.hp + (p2 - 1) / 600);
         if (b.resurrect === 0) {
-            b.phase = 2; b.hp = KRAKEN_CFG.p2Hp; b.maxHp = KRAKEN_CFG.p2Hp; b.speed = 0.45;
+            b.phase = 2; b.hp = p2; b.maxHp = p2; b.speed = 0.45;
             b.tentacles.forEach(t => { t.state = 'idle'; t.t = 0; t.cool = 30; });
             showMsg("🐙 ¡EL KRAKEN RESUCITA, MÁS FURIOSO!", "#8e44ad");
             sfx('ghost');
@@ -2876,8 +2912,16 @@ function updateKrakenTentacle(b, t, dToP) {
     if (t.state === 'idle') {
         if (t.cool <= 0 && dToP < 520) {
             const err = 40;
-            t.tx = player.gX + (Math.random() * err * 2 - err);
-            t.ty = player.gY + (Math.random() * err * 2 - err);
+            // El Kraken ataca sobre todo al jugador, pero a veces apunta a un barco de la flota
+            const aliveFleet = fleetShips.filter(fs => fs.hp > 0);
+            if (aliveFleet.length > 0 && Math.random() < 0.3) {
+                const fs = aliveFleet[Math.floor(Math.random() * aliveFleet.length)];
+                t.tx = fs.x + (Math.random() * err * 2 - err);
+                t.ty = fs.y + (Math.random() * err * 2 - err);
+            } else {
+                t.tx = player.gX + (Math.random() * err * 2 - err);
+                t.ty = player.gY + (Math.random() * err * 2 - err);
+            }
             t.state = 'telegraph'; t.t = teleTime;
         }
     } else if (t.state === 'telegraph') {
@@ -2885,14 +2929,26 @@ function updateKrakenTentacle(b, t, dToP) {
         if (t.t <= 0) { t.state = 'slam'; t.t = slamTime; }
     } else if (t.state === 'slam') {
         if (t.t === slamTime) {
+            const dmgScale = (b.kScale && b.kScale.dmg) || 1;
+            let hitSomething = false;
             if (dist(player.gX, player.gY, t.tx, t.ty) < 45) {
-                const dmg = isP2 ? KRAKEN_CFG.tentDmg2 : KRAKEN_CFG.tentDmg1;
+                const dmg = Math.round((isP2 ? KRAKEN_CFG.tentDmg2 : KRAKEN_CFG.tentDmg1) * dmgScale);
                 player.hp -= Math.max(1, dmg - player.upgrades.hull);
                 vibrate(200); sfx('hit'); spawnExplosion(t.tx, t.ty, '#8e44ad');
                 if (player.hp <= 0) triggerSinking(false);
-            } else {
-                spawnExplosion(t.tx, t.ty, '#7f8c8d');
+                hitSomething = true;
             }
+            // La flota también recibe daño de los tentáculos del Kraken
+            for (const fs of fleetShips) {
+                if (fs.hp > 0 && dist(fs.x, fs.y, t.tx, t.ty) < 45) {
+                    const dmg = Math.round((isP2 ? KRAKEN_CFG.tentDmg2 : KRAKEN_CFG.tentDmg1) * dmgScale);
+                    fs.hp -= dmg;
+                    spawnExplosion(t.tx, t.ty, '#8e44ad');
+                    if (fs.hp <= 0) spawnExplosion(fs.x, fs.y, '#e74c3c');
+                    hitSomething = true;
+                }
+            }
+            if (!hitSomething) spawnExplosion(t.tx, t.ty, '#7f8c8d');
         }
         t.t--;
         if (t.t <= 0) { t.state = 'retract'; t.t = retractTime; }
@@ -2915,11 +2971,22 @@ function updateKrakenTentacle(b, t, dToP) {
 function checkKrakenGrab(b) {
     if (krakenGrabbed || b.resurrect > 0) return;
     const hp = b.hp;
-    let shouldGrab = false;
-    if (b.grabStage === 0 && hp < 2700) shouldGrab = true;
-    else if (b.grabStage === 1 && hp < 1800 && hp >= 900 && Math.random() < 0.5) shouldGrab = true;
-    else if (b.grabStage === 2 && hp > 750 && Math.random() < 0.02) shouldGrab = true;
-    if (shouldGrab) startKrakenGrab(b);
+    const hs = (b.kScale && b.kScale.hp) || 1; // los umbrales escalan con la vida del Kraken
+    // Agarre 1: obligatorio al bajar de 2700 HP
+    if (b.grabStage === 0 && hp < 2700 * hs) { startKrakenGrab(b); return; }
+    // Agarre 2: una sola tirada; ocurre en un punto aleatorio entre 1800 y 900 HP
+    if (b.grabStage === 1 && hp < 1800 * hs) {
+        if (b.grab2At === undefined) b.grab2At = (900 + Math.random() * 900) * hs;
+        if (hp <= b.grab2At) { startKrakenGrab(b); return; }
+    }
+    // Agarre 3: 30% de probabilidad, una sola tirada al bajar de 1200 HP; ocurre entre 1200 y 750 HP
+    if (b.grabStage === 2 && hp < 1200 * hs && hp >= 750 * hs) {
+        if (b.grab3At === undefined) {
+            if (Math.random() < 0.3) b.grab3At = (750 + Math.random() * (Math.min(1200, hp / hs) - 750)) * hs;
+            else b.grab3At = -1; // no habrá tercer agarre en esta pelea
+        }
+        if (b.grab3At > 0 && hp <= b.grab3At) startKrakenGrab(b);
+    }
 }
 function startKrakenGrab(b) {
     b.grabStage++;
@@ -2955,7 +3022,7 @@ function krakenGrabEnd(win) {
         spawnExplosion(b.x, b.y, '#2ecc71'); sfx('hit');
         krakenCheckPhase(b);
     } else {
-        const bite = Math.max(1, KRAKEN_CFG.grabBite - 5 * (player.upgrades.hull || 0));
+        const bite = Math.max(1, Math.round(KRAKEN_CFG.grabBite * ((b.kScale && b.kScale.dmg) || 1)) - 5 * (player.upgrades.hull || 0));
         player.hp -= bite;
         vibrate(400); sfx('hit');
         const a = Math.atan2(player.gY - b.y, player.gX - b.x);
@@ -3071,7 +3138,7 @@ function renderPortMenu(screen, msg, col) {
     const say = def => `<div class="npc-text"${col ? ` style="color:${col}"` : ''}>${msg || def}</div>`;
     const row = (k, icon, name) => lv[k] >= U[k].max
         ? `<div class="port-option" style="opacity:.6"><span>${icon} ${name} (${lv[k]}/${U[k].max})</span><span>MAX</span></div>`
-        : `<div class="port-option" onclick="buyUpgrade('${k}')"><span>${icon} ${name} (${lv[k]}/${U[k].max})</span><span>${U[k].cost}G</span></div>`;
+        : `<div class="port-option" onclick="buyUpgrade('${k}')"><span>${icon} ${name} (${lv[k]}/${U[k].max})</span><span>${portUpgradePrice(U[k].cost)}G</span></div>`;
     let h = stats;
     if (activeMission) h += `<div class="npc-text" style="color:#f1c40f">📜 Misión: ${missionText(activeMission)} (${activeMission.reward}G)</div>`;
     const targetPort = getMissionTargetPort(activeMission);
@@ -3091,7 +3158,7 @@ function renderPortMenu(screen, msg, col) {
             <div class="port-option active" onclick="exitPort()"><span>⛵ ZARPAR</span></div>`;
     } else if (screen === 'tavern') {
         h += say('"¿Una copa?"') + `<div class="port-option" onclick="buyRum()"><span>${uiIcon('ron.png', '🥃')} Comprar Ron (+5)</span><span>${portRumPrice()}G</span></div>`
-            + (currentPort && currentPort.type === 'big' ? `<div class="port-option" onclick="buyMap()"><span>${uiIcon('mapa-del-tesoro.png', '🗺️')} Comprar mapa del tesoro</span><span>1000G</span></div>` : '')
+            + (currentPort && currentPort.type === 'big' ? `<div class="port-option" onclick="buyMap()"><span>${uiIcon('mapa-del-tesoro.png', '🗺️')} Comprar mapa del tesoro</span><span>${portMapPrice()}G</span></div>` : '')
             + `<div class="port-option" onclick="rumorDialog()"><span>👂 Escuchar rumores</span><span>100G</span></div>`
             + ((currentPort && currentPort.name === 'Desesperanza' && story.mission === 1) ? `<div class="port-option" onclick="storyDialog()"><span>🧓 El viejo marinero</span><span>¡Habla!</span></div>` : '')
             + `<div class="port-option" onclick="renderPortMenu('missions')"><span>📜 Misiones</span></div>`
@@ -3160,11 +3227,11 @@ function renderPortMenu(screen, msg, col) {
     } else if (screen === 'shipyard') {
         const costRep = Math.floor((player.maxHp - player.hp) * portRepairPrice());
         const visibleTotal = SHIP_SKINS.filter(s => !s.secret || player.ownedSkins.includes(s.id)).length;
-        h += say('"¿Mejoras?"') + `<div class="port-option" onclick="repairShip()"><span>🔨 Reparar</span><span>${costRep}G</span></div>`
-            + `<div class="port-option" onclick="buyRepairKit()"><span>${uiIcon('kit-de-reparacion.png', '🧰')} Kit de reparación (+35 HP)</span><span>200G (x${player.repairKits}/3)</span></div>`
+        h += say('"¿Mejoras?"') + (portPriceMult() !== 1 ? `<div class="npc-text" style="font-size:12px">💰 Precios ajustados por tu reputación en este puerto (${getPortRep(currentPort.name)}).</div>` : '') + `<div class="port-option" onclick="repairShip()"><span>🔨 Reparar</span><span>${costRep}G</span></div>`
+            + `<div class="port-option" onclick="buyRepairKit()"><span>${uiIcon('kit-de-reparacion.png', '🧰')} Kit de reparación (+35 HP)</span><span>${portKitPrice()}G (x${player.repairKits}/3)</span></div>`
             + row('sails', '🚩', 'Velas') + row('hull', '🛡️', 'Casco') + row('cannons', '💣', 'Cañón') + row('blades', '🔪', 'Navajas de proa') + row('resistance', '⛓️', 'Resistencia');
-        if (!lv.frontCannon) h += `<div class="port-option" onclick="buyWeapon('front')"><span>🔴 Cañón Frontal</span><span>1100G</span></div>`;
-        if (!lv.rearCannon) h += `<div class="port-option" onclick="buyWeapon('rear')"><span>⚫ Cañón Trasero</span><span>1100G</span></div>`;
+        if (!lv.frontCannon) h += `<div class="port-option" onclick="buyWeapon('front')"><span>🔴 Cañón Frontal</span><span>${portWeaponPrice()}G</span></div>`;
+        if (!lv.rearCannon) h += `<div class="port-option" onclick="buyWeapon('rear')"><span>⚫ Cañón Trasero</span><span>${portWeaponPrice()}G</span></div>`;
         h += `<div class="port-option" onclick="renderPortMenu('styles')"><span>🎨 Cambiar estilo del barco</span><span>${player.ownedSkins.length}/${visibleTotal}</span></div>`;
         h += `<div class="port-option active" onclick="renderPortMenu('main')"><span>🔙 Volver</span></div>`;
     } else if (screen === 'styles') {
@@ -3209,7 +3276,7 @@ function buyAmmo(n) {
 }
 function buyRepairKit() {
     if (player.repairKits >= 3) return renderPortMenu('shipyard', 'Ya llevas el máximo (3 kits)', '#f39c12');
-    const _pk = Math.max(1, Math.round(200 * portPriceMult()));
+    const _pk = portKitPrice();
     if (player.inventory.gold < _pk) return renderPortMenu('shipyard', 'Oro insuficiente', '#e74c3c');
     player.inventory.gold -= _pk; player.repairKits++; sfx('coin');
     renderPortMenu('shipyard', '¡Kit de reparación comprado! (🧰 x' + player.repairKits + ')', '#2ecc71');
@@ -3217,12 +3284,12 @@ function buyRepairKit() {
 function buyUpgrade(k) {
     const u = CFG.upg[k];
     if (player.upgrades[k] >= u.max) return renderPortMenu('shipyard', 'Ya está al máximo', '#f39c12');
-    const _uc = Math.max(1, Math.round(u.cost * portPriceMult()));
+    const _uc = portUpgradePrice(u.cost);
     if (player.inventory.gold < _uc) return renderPortMenu('shipyard', 'Oro insuficiente', '#e74c3c');
     player.inventory.gold -= _uc; player.upgrades[k]++; sfx('coin'); renderPortMenu('shipyard', '¡Mejora instalada!', '#2ecc71');
 }
 function buyWeapon(pos) {
-    const _wc = Math.max(1, Math.round(1100 * portPriceMult()));
+    const _wc = portWeaponPrice();
     if (player.inventory.gold < _wc) return renderPortMenu('shipyard', 'Oro insuficiente', '#e74c3c');
     player.inventory.gold -= _wc; if (pos === 'front') player.upgrades.frontCannon = true; else player.upgrades.rearCannon = true;
     sfx('coin'); renderPortMenu('shipyard', '¡Cañón instalado!', '#2ecc71');
@@ -3233,7 +3300,7 @@ function buyRum() {
     player.inventory.gold -= p; player.inventory.rum += 5; sfx('coin'); renderPortMenu('tavern', '¡Ron!', '#2ecc71');
 }
 function buyMap() {
-    const _mc = Math.max(1, Math.round(1000 * portPriceMult()));
+    const _mc = portMapPrice();
     if (player.inventory.gold < _mc) return renderPortMenu('tavern', 'Oro insuficiente', '#e74c3c');
     player.inventory.gold -= _mc; player.mapCount++; sfx('coin'); renderPortMenu('tavern', '¡Mapa comprado! Busca la X en tu minimapa', '#2ecc71');
 }
@@ -3498,7 +3565,6 @@ function update() {
         dayClock = CFG.dayFrames + CFG.nightFrames - 600; // el amanecer llega en ~10 s
         showMsg("🌅 La noche de ultratumba termina...", "#2ecc71");
         playDayNightMusic();
-        storyCheckUltratumbaEnd(); // HISTORIA M4
     }
     gameTime += 0.05;
     if (repairKitCD > 0) repairKitCD--;
@@ -3517,8 +3583,8 @@ function update() {
             if (income > 0) { player.inventory.gold += income; showMsg('🏴‍☠️ Tus puertos conquistados generan +' + income + 'G.', '#f1c40f'); }
             saveGame(true);
         }
-        // Fin de reconquista: ya no queda flota enemiga de ese puerto
-        for (const nm of Object.keys(reconquest)) {
+        // Fin de reconquista: ya no queda flota enemiga de ese puerto (solo se revisa en mar abierto, nunca durante una batalla)
+        if (gameState === STATE.ROAMING) for (const nm of Object.keys(reconquest)) {
             if (!enemies.some(e => e.reconquest === nm)) {
                 delete reconquest[nm];
                 showMsg('🏴‍☠️ ¡Reconquista repelida! ' + nm + ' sigue siendo tuyo.', '#2ecc71');
@@ -3596,12 +3662,11 @@ function update() {
             if (n && !ultratumba && Math.random() < CFG.ultratumbaP) {
                 ultratumba = true; ultratumbaTimer = CFG.ultratumbaFrames;
                 officerSayKind('ultratumba'); sfx('ghost');
-                if (story.mission === 4) story.ultratumbaNight = true; // HISTORIA M4: empieza la noche que hay que sobrevivir
             }
             // Al amanecer, el Fantasma se desvanece (regla general, no solo del evento)
             // La noche de ultratumba tambien termina al amanecer: es un evento de NOCHE y no
             // debe quedar activa de dia (antes duraba 5 min y la noche solo 3 min).
-            if (!n) { ultratumba = false; storyCheckUltratumbaEnd(); const gi = enemies.findIndex(e => e.type === 'ghost'); if (gi >= 0) { enemies.splice(gi, 1); showMsg("👻 El Fantasma se desvanece con el amanecer", "#2ecc71"); updateCombatMusic(); } }
+            if (!n) { ultratumba = false; const gi = enemies.findIndex(e => e.type === 'ghost'); if (gi >= 0) { enemies.splice(gi, 1); showMsg("👻 El Fantasma se desvanece con el amanecer", "#2ecc71"); updateCombatMusic(); } }
         }
         if (player.isSailing && ++player.rumConsumptionTimer > 1800) { if (player.inventory.rum > 0) { player.inventory.rum--; if (player.inventory.rum === 0) showMsg("🍾 ¡Te quedaste sin ron! Vas a medio gas", "#e67e22"); } player.rumConsumptionTimer = 0; }
     }
@@ -3903,8 +3968,6 @@ function update() {
             }
         } else {
         if (dToP < 58) {
-            const ramBaseDmg = b.type === 'kraken' ? (b.phase === 2 ? 15 : 12) : 10;
-            vibrate(100); sfx('hit'); player.hp -= Math.max(0, ramBaseDmg - 2 * (player.upgrades.resistance || 0)); b.hp -= 7 + (playerBowHits(b.x, b.y) ? 7 * (player.upgrades.blades || 0) : 0);
             const a = dToP > 0.001 ? Math.atan2(b.y - player.gY, b.x - player.gX) : 0;
             const overlap = 58 - dToP + 12;
             player.gX -= Math.cos(a) * (overlap * 0.5); player.gY -= Math.sin(a) * (overlap * 0.5);
@@ -3913,9 +3976,15 @@ function update() {
             b.bounceX = Math.cos(a) * 3.8; b.bounceY = Math.sin(a) * 3.8;
             player.speed = -0.5;
             b.angle += b.orbitDir * 0.35;
-            if (player.hp <= 0) triggerSinking(false); else if (b.hp <= 0) { if (b.type === 'kraken') krakenCheckPhase(b); else triggerSinking(true); }
-            if (resolving) return;
+            if (!b.ramCD) { // embestida con enfriamiento de 35 cuadros, igual que en mar abierto
+                b.ramCD = 35;
+                const ramBaseDmg = b.type === 'kraken' ? Math.round((b.phase === 2 ? 15 : 12) * ((b.kScale && b.kScale.dmg) || 1)) : 10;
+                vibrate(100); sfx('hit'); player.hp -= Math.max(0, ramBaseDmg - 2 * (player.upgrades.resistance || 0)); b.hp -= 7 + (playerBowHits(b.x, b.y) ? 7 * (player.upgrades.blades || 0) : 0);
+                if (player.hp <= 0) triggerSinking(false); else if (b.hp <= 0) { if (b.type === 'kraken') krakenCheckPhase(b); else triggerSinking(true); }
+                if (resolving) return;
+            }
         }
+        if (b.ramCD) b.ramCD--;
         // Escapar: el Fantasma no deja escapar; el Cazador solo si sales de su radar; el resto a 900
         if (b.noEscape) {
             if (dToP > 700) { const a = Math.atan2(b.y - player.gY, b.x - player.gX); b.x = player.gX + Math.cos(a) * 450; b.y = player.gY + Math.sin(a) * 450; }
@@ -3924,7 +3993,7 @@ function update() {
             const enemyEscaped = bDefEsc.canFlee !== false && b.canFlee !== false && ((bCatEsc === 'small' && b.hp < b.maxHp * 0.5) || (bCatEsc === 'med' && b.hp < b.maxHp * 0.3));
             endBattle(false, true, enemyEscaped ? 'enemy' : 'player'); return;
         }
-        const eBase = b.type === 'kraken' ? (maxSpeed() + 0.25) * (b.phase === 1 ? 1.10 : 1.22) : (b.noEscape ? Math.max(b.speed, maxSpeed() + 0.25) : b.speed);
+        const eBase = b.type === 'kraken' ? (maxSpeed() + 0.25) * (b.phase === 1 ? 1.10 : 1.22) * ((b.kScale && b.kScale.spd) || 1) : (b.noEscape ? Math.max(b.speed, maxSpeed() + 0.25) : b.speed);
         let eSpd = eBase * Math.max(0.4, b.hp / b.maxHp);
         // IA de batalla: cada categoría y tamaño se comporta distinto
         const toP = Math.atan2(-(player.gX - b.x), player.gY - b.y) + Math.PI; // rumbo hacia el jugador
