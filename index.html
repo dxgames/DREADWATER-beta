@@ -299,7 +299,7 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
                 <option value="original">ORIGINAL</option><option value="high">ALTA</option><option value="medium">MEDIA</option><option value="low">BAJA</option>
             </select>
             <div id="graphics-options" style="display:flex;flex-direction:column;gap:7px;text-align:left"></div>
-            <div style="font-size:11px;color:#bdc3c7;margin-top:9px;line-height:1.35">Pixelado nítido siempre: sin suavizado de bordes. Los efectos nuevos están desactivados por defecto.</div>
+            <div style="font-size:11px;color:#bdc3c7;margin-top:9px;line-height:1.35">Aspecto original de los sprites siempre. Los efectos nuevos están desactivados por defecto.</div>
         </div>
         <div id="dev-tools">
             <div style="color:#bb8fce;font-weight:bold;margin-bottom:6px">MODO DESARROLLADOR</div>
@@ -524,7 +524,7 @@ function resize() {
     canvas.width = window.innerWidth; canvas.height = window.innerHeight;
     const s = Math.min(window.innerWidth, window.innerHeight) * 0.9;
     mapCanvas.width = s; mapCanvas.height = s;
-    ctx.imageSmoothingEnabled = false; mapCtx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low'; mapCtx.imageSmoothingEnabled = true; mapCtx.imageSmoothingQuality = 'low';
 }
 window.addEventListener('resize', resize);
 resize();
@@ -1774,7 +1774,7 @@ function toggleGraphics(key) {
 function setGraphicsQuality(value) {
     if (!['original','high','medium','low'].includes(value)) return;
     graphics.quality = value; saveGraphics();
-    ctx.imageSmoothingEnabled = false; mapCtx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low'; mapCtx.imageSmoothingEnabled = true; mapCtx.imageSmoothingQuality = 'low';
 }
 setGraphicsQuality(graphics.quality);
 syncGraphicsUI();
