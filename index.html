@@ -291,6 +291,16 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
         <button class="menu-btn" id="btn-music" onclick="toggleSetting('music')">MÚSICA: ON</button>
         <button class="menu-btn" id="btn-ambient" onclick="toggleSetting('ambient')">AMBIENTE: ON</button>
         <button class="menu-btn" id="btn-sound" onclick="toggleSetting('sound')">SONIDO: ON</button>
+        <button class="menu-btn" id="btn-graphics-open" onclick="toggleGraphicsPanel()">GRÁFICOS</button>
+        <div id="graphics-panel" style="display:none;width:min(86vw,330px);box-sizing:border-box;background:rgba(0,0,0,.55);border:2px solid #f1c40f;border-radius:8px;padding:12px;margin:4px 0 12px;color:#fff;text-align:center">
+            <div style="color:#f1c40f;font-weight:bold;margin-bottom:10px">PERSONALIZA LOS EFECTOS</div>
+            <label style="display:block;font-weight:bold;margin-bottom:5px">CALIDAD DE EFECTOS</label>
+            <select id="graphics-quality" onchange="setGraphicsQuality(this.value)" style="width:100%;padding:9px;background:#17232f;color:#fff;border:1px solid #f1c40f;font:bold 14px 'Courier New',monospace;margin-bottom:10px">
+                <option value="original">ORIGINAL</option><option value="high">ALTA</option><option value="medium">MEDIA</option><option value="low">BAJA</option>
+            </select>
+            <div id="graphics-options" style="display:flex;flex-direction:column;gap:7px;text-align:left"></div>
+            <div style="font-size:11px;color:#bdc3c7;margin-top:9px;line-height:1.35">Pixelado nítido siempre: sin suavizado de bordes. Los efectos nuevos están desactivados por defecto.</div>
+        </div>
         <div id="dev-tools">
             <div style="color:#bb8fce;font-weight:bold;margin-bottom:6px">MODO DESARROLLADOR</div>
             <input id="dev-code" type="text" maxlength="24" placeholder="INTRODUCIR CÓDIGO" autocomplete="off" autocapitalize="characters">
@@ -514,6 +524,7 @@ function resize() {
     canvas.width = window.innerWidth; canvas.height = window.innerHeight;
     const s = Math.min(window.innerWidth, window.innerHeight) * 0.9;
     mapCanvas.width = s; mapCanvas.height = s;
+    ctx.imageSmoothingEnabled = false; mapCtx.imageSmoothingEnabled = false;
 }
 window.addEventListener('resize', resize);
 resize();
@@ -1731,7 +1742,43 @@ function showHints() {
     ["⚓ Toca el ancla para zarpar", "🛌 Descansa en un puerto para guardar", "⏸️ Toca el minimapa para pausar y ver el mapa"]
         .forEach((t, i) => setTimeout(() => showMsg(t, "#ecf0f1"), 3400 * (i + 1)));
 }
-function showSettings() { hideAllMenus(); ui.settingsMenu.classList.add('visible'); const opts = document.querySelector('.settings-menu-options'); if (opts) opts.scrollTop = 0; }
+const GRAPHICS_KEY = 'dreadwater_graphics_v2';
+const GRAPHICS_DEFAULTS = { quality: 'original', nightLights: false, dayTint: false, stormFx: false, waterFx: false, cannonFlash: false };
+let graphics = { ...GRAPHICS_DEFAULTS };
+try { const savedGraphics = JSON.parse(localStorage.getItem(GRAPHICS_KEY) || 'null'); if (savedGraphics && typeof savedGraphics === 'object') graphics = { ...GRAPHICS_DEFAULTS, ...savedGraphics }; } catch (e) {}
+const GRAPHICS_LABELS = {
+    nightLights: 'Luces nocturnas y de puertos',
+    dayTint: 'Tonos de amanecer y atardecer + viñeta',
+    stormFx: 'Lluvia mejorada y relámpagos',
+    waterFx: 'Sombras, estela y espuma del agua',
+    cannonFlash: 'Destellos de cañonazos'
+};
+function saveGraphics() { try { localStorage.setItem(GRAPHICS_KEY, JSON.stringify(graphics)); } catch (e) {} }
+function syncGraphicsUI() {
+    const panel = $('graphics-options');
+    if (panel) panel.innerHTML = Object.keys(GRAPHICS_LABELS).map(k =>
+        `<button type="button" class="menu-btn" style="width:100%;font-size:12px;padding:10px 8px;margin:0;text-align:left" onclick="toggleGraphics('${k}')">${GRAPHICS_LABELS[k]}: ${graphics[k] ? 'ON' : 'OFF'}</button>`
+    ).join('');
+    const quality = $('graphics-quality'); if (quality) quality.value = graphics.quality;
+}
+function toggleGraphicsPanel() {
+    const panel = $('graphics-panel');
+    if (!panel) return;
+    panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+    syncGraphicsUI();
+}
+function toggleGraphics(key) {
+    if (!(key in GRAPHICS_LABELS)) return;
+    graphics[key] = !graphics[key]; saveGraphics(); syncGraphicsUI();
+}
+function setGraphicsQuality(value) {
+    if (!['original','high','medium','low'].includes(value)) return;
+    graphics.quality = value; saveGraphics();
+    ctx.imageSmoothingEnabled = false; mapCtx.imageSmoothingEnabled = false;
+}
+setGraphicsQuality(graphics.quality);
+syncGraphicsUI();
+function showSettings() { hideAllMenus(); ui.settingsMenu.classList.add('visible'); const opts = document.querySelector('.settings-menu-options'); if (opts) opts.scrollTop = 0; syncGraphicsUI(); }
 function activateDeveloperMode() {
     const input = $('dev-code'), status = $('dev-status');
     if ((input.value || '').trim().toUpperCase() !== 'CHILITO') {
@@ -3131,7 +3178,7 @@ function drawKrakenBar(b, W) {
     // Solo el nombre, en grande y con presencia: sin HP ni fase, puro suspenso
     ctx.font = '900 28px "Arial Black", Impact, "Franklin Gothic Heavy", sans-serif';
     ctx.textAlign = 'center';
-    ctx.shadowColor = b.phase === 1 ? '#8e44ad' : '#c0392b'; ctx.shadowBlur = 14;
+    ctx.shadowColor = b.phase === 1 ? '#8e44ad' : '#c0392b'; ctx.shadowBlur = graphics && graphics.quality === 'low' ? 0 : 14;
     ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,0.9)';
     ctx.strokeText('KRAKEN', W / 2, by + 52);
     ctx.fillStyle = '#fff';
@@ -4195,6 +4242,85 @@ function drawHudIcon(key, x, y, size, fb) {
     ctx.fillText(fb, x, y + size - 3);
     return false;
 }
+let lastCannonFlash = null;
+function drawGraphicsEnhancements(W, H, getScr) {
+    if (gameState === STATE.MENU || gameState === STATE.PORT) return;
+    const quality = graphics.quality;
+    if (quality === 'original') return; // ORIGINAL: aspecto clásico, sin efectos extra
+    const density = quality === 'low' ? 0.25 : quality === 'medium' ? 0.6 : 1.35;
+    if (graphics.nightLights && isNight()) {
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        const glow = (x, y, radius, alpha) => {
+            const g = ctx.createRadialGradient(x, y, 2, x, y, radius);
+            g.addColorStop(0, `rgba(255,205,105,${alpha})`); g.addColorStop(0.35, `rgba(255,160,65,${alpha * .35})`); g.addColorStop(1, 'rgba(255,130,40,0)');
+            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+        };
+        const playerGlowRadius = quality === 'low' ? 30 : quality === 'medium' ? 52 : 78;
+        glow(CX(), CY(), playerGlowRadius, quality === 'low' ? .25 : quality === 'medium' ? .42 : .58);
+        ports.forEach(port => {
+            const p = getScr(port.x, port.y);
+            if (p.x > -100 && p.x < W + 100 && p.y > -100 && p.y < H + 100) glow(p.x, p.y - 12, quality === 'low' ? 22 : quality === 'medium' ? 38 : 56, quality === 'low' ? .18 : quality === 'medium' ? .3 : .44);
+        });
+        ctx.restore();
+    }
+    if (graphics.dayTint && !isNight()) {
+        const cycle = CFG.dayFrames + CFG.nightFrames;
+        const phase = ((gameTime % cycle) + cycle) % cycle / CFG.dayFrames;
+        const dawn = Math.max(0, 1 - Math.abs(phase - .08) / .13);
+        const dusk = Math.max(0, 1 - Math.abs(phase - .88) / .15);
+        const tint = Math.max(dawn, dusk);
+        if (tint > 0.02) {
+            ctx.save(); ctx.fillStyle = `rgba(255,135,65,${tint * (quality === 'low' ? .03 : quality === 'medium' ? .075 : .12)})`; ctx.fillRect(0, 0, W, H); ctx.restore();
+        }
+        if (quality !== 'low') {
+            const v = ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.25,W/2,H/2,Math.max(W,H)*.72);
+            v.addColorStop(0,'rgba(0,0,0,0)'); v.addColorStop(1,`rgba(5,12,25,${quality === 'high' ? .28 : .14})`);
+            ctx.fillStyle = v; ctx.fillRect(0,0,W,H);
+        }
+    }
+    if (graphics.stormFx && storm) {
+        const z = getStormZone(player.gX, player.gY);
+        const count = Math.round((z === 'eye' ? 75 : z === 'strong' ? 48 : 20) * density);
+        ctx.save(); ctx.strokeStyle = quality === 'low' ? 'rgba(205,225,245,.25)' : quality === 'medium' ? 'rgba(205,225,245,.4)' : 'rgba(220,238,255,.55)'; ctx.lineWidth = quality === 'high' ? 1.4 : 1;
+        ctx.beginPath();
+        for (let i = 0; i < count; i++) {
+            const x = (i * 83 + gameTime * (z === 'eye' ? 7 : 4)) % (W + 40);
+            const y = (i * 47 + gameTime * (z === 'eye' ? 11 : 6)) % (H + 30);
+            const rainLen = quality === 'low' ? 9 : quality === 'medium' ? 14 : 20;
+            ctx.moveTo(x,y); ctx.lineTo(x-5,y+rainLen);
+        }
+        ctx.stroke();
+        if (Math.sin(gameTime * .19) > (quality === 'high' ? .994 : .998) && quality !== 'low') {
+            ctx.fillStyle = quality === 'high' ? 'rgba(235,245,255,.34)' : 'rgba(225,238,255,.18)'; ctx.fillRect(0,0,W,H);
+        }
+        ctx.restore();
+    }
+    if (graphics.waterFx) {
+        ctx.save();
+        // Espuma discreta sobre partículas de estela ya existentes.
+        const stride = quality === 'low' ? 5 : quality === 'medium' ? 2 : 1;
+        for (let i = 0; i < wakeParticles.length; i += stride) {
+            const p = wakeParticles[i], pos = getScr(p.x,p.y);
+            if (pos.x < -20 || pos.x > W+20 || pos.y < -20 || pos.y > H+20) continue;
+            ctx.globalAlpha = Math.max(0, p.life) * (quality === 'low' ? .22 : quality === 'medium' ? .4 : .62);
+            ctx.strokeStyle = '#d9f6ff'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.ellipse(pos.x, pos.y, Math.max(2,p.size*(quality === 'high' ? 2.1 : 1.5)), Math.max(1,p.size*(quality === 'high' ? .8 : .55)), 0, 0, Math.PI*2); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        // Sombra de contacto sencilla bajo el barco del jugador.
+        const shadow = ctx.createRadialGradient(CX(), CY()+13, 2, CX(), CY()+13, quality === 'low' ? 22 : quality === 'medium' ? 38 : 52);
+        shadow.addColorStop(0, quality === 'high' ? 'rgba(0,0,0,.34)' : 'rgba(0,0,0,.22)'); shadow.addColorStop(1,'rgba(0,0,0,0)');
+        ctx.fillStyle = shadow; ctx.beginPath(); ctx.ellipse(CX(),CY()+13,quality === 'low' ? 22 : quality === 'medium' ? 38 : 52,quality === 'high' ? 13 : 10,0,0,Math.PI*2); ctx.fill();
+        ctx.restore();
+    }
+    if (graphics.cannonFlash && lastCannonFlash && gameTime - lastCannonFlash.time < (quality === 'high' ? 8 : 5)) {
+        const age = gameTime - lastCannonFlash.time, alpha = Math.max(0, 1 - age / (quality === 'high' ? 8 : 5));
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        const g = ctx.createRadialGradient(lastCannonFlash.x,lastCannonFlash.y,1,lastCannonFlash.x,lastCannonFlash.y,quality === 'low' ? 24 : quality === 'medium' ? 46 : 72);
+        g.addColorStop(0,`rgba(255,245,190,${alpha*(quality === 'high' ? 1 : .8)})`); g.addColorStop(.35,`rgba(255,160,45,${alpha*(quality === 'high' ? .55 : .35)})`); g.addColorStop(1,'rgba(255,120,20,0)');
+        ctx.fillStyle=g; ctx.beginPath(); ctx.arc(lastCannonFlash.x,lastCannonFlash.y,quality === 'low' ? 24 : quality === 'medium' ? 46 : 72,0,Math.PI*2); ctx.fill(); ctx.restore();
+    }
+}
 function draw() {
     const cx = CX(), cy = CY(), W = canvas.width, H = canvas.height;
     ctx.clearRect(0, 0, W, H);
@@ -4356,6 +4482,8 @@ function draw() {
     // Gaviotas: por encima del mundo y de la noche, pero por debajo del HUD (minimapa y controles)
     seagulls.forEach(g => { const p = getScr(g.x, g.y); if (vis(p, 80)) drawSprite('gull', p.x, p.y, g.size, g.angle, 1, true, FB.gull); });
 
+    drawGraphicsEnhancements(W, H, getScr);
+
     // HUD
     if (gameState !== STATE.MENU && gameState !== STATE.PORT) {
         ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(10, 10, 154, 12);
@@ -4434,7 +4562,7 @@ function draw() {
                 ctx.lineWidth = 1.6;
                 ctx.beginPath(); ctx.arc(mid + dx, mid + dy, 9, 0, Math.PI * 2); ctx.stroke();
                 ctx.shadowColor = '#f1c40f';
-                ctx.shadowBlur = 8;
+                ctx.shadowBlur = graphics && graphics.quality === 'low' ? 0 : 8;
             }
             drawMapSprite(ctx, 'island', mid + dx, mid + dy, t.missionLoot ? 18 : 16);
             if (t.active) {
@@ -4559,6 +4687,7 @@ function fire(off) {
         }
         projectiles.push({ x: px, y: py, vx: dx * 7, vy: dy * 7, life: 65, hostile: false, damage: ballDmg, frac, maxDist: 350 });
     });
+    lastCannonFlash = { time: gameTime, x: CX() + Math.sin(a) * pSize * 0.48, y: CY() - Math.cos(a) * pSize * 0.48 };
     player.reloadTimer = 60; sfx('cannon');
     if (gameTime - lastFireSay > 30) { lastFireSay = gameTime; officerSayKind('fire'); }
 }
