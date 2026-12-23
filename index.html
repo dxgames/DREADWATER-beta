@@ -357,8 +357,27 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
     <div class="map-options">
         <h2>MAPA DE NAVEGACIÓN</h2>
         <button class="btn-ui" onclick="closeMap()">▶ REANUDAR</button>
+        <button class="btn-ui" onclick="togglePauseSettings()">⚙️ AJUSTES</button>
         <button class="btn-ui" onclick="goToMainMenu()">🏠 MENÚ PRINCIPAL</button>
         <button class="btn-ui" id="btn-clear-dest" onclick="clearDestination()" style="display:none">❌ QUITAR DESTINO</button>
+    </div>
+    <div id="pause-settings" style="display:none;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:5;width:min(92vw,360px);max-height:88vh;overflow-y:auto;background:rgba(10,18,28,.96);border:3px solid #f1c40f;border-radius:12px;padding:16px;box-sizing:border-box;color:#fff;text-align:center;box-shadow:0 0 30px #000">
+        <h2 style="color:#f1c40f;margin:0 0 12px">AJUSTES</h2>
+        <button class="menu-btn" id="pause-btn-music" style="width:100%;margin:5px 0" onclick="toggleSetting('music')">MÚSICA: ON</button>
+        <button class="menu-btn" id="pause-btn-ambient" style="width:100%;margin:5px 0" onclick="toggleSetting('ambient')">AMBIENTE: ON</button>
+        <button class="menu-btn" id="pause-btn-sound" style="width:100%;margin:5px 0" onclick="toggleSetting('sound')">SONIDO: ON</button>
+        <button class="menu-btn" style="width:100%;margin:5px 0" onclick="togglePauseGraphicsPanel()">GRÁFICOS</button>
+        <div id="pause-graphics-panel" style="display:none;background:rgba(0,0,0,.55);border:2px solid #f1c40f;border-radius:8px;padding:12px;margin:6px 0 12px;text-align:center">
+            <div style="color:#f1c40f;font-weight:bold;margin-bottom:10px">PERSONALIZA LOS EFECTOS</div>
+            <label style="display:block;font-weight:bold;margin-bottom:5px">CALIDAD DE EFECTOS</label>
+            <select id="pause-graphics-quality" onchange="setGraphicsQuality(this.value)" style="width:100%;padding:9px;background:#17232f;color:#fff;border:1px solid #f1c40f;font:bold 14px 'Courier New',monospace;margin-bottom:10px">
+                <option value="original">ORIGINAL</option><option value="high">ALTA</option><option value="medium">MEDIA</option><option value="low">BAJA</option>
+            </select>
+            <div id="pause-graphics-options" style="display:flex;flex-direction:column;gap:7px;text-align:left"></div>
+            <div style="font-size:11px;color:#bdc3c7;margin-top:9px;line-height:1.35">Aspecto original de los sprites siempre. Los efectos nuevos están desactivados por defecto.</div>
+        </div>
+        <button class="menu-btn" id="pause-btn-reset" style="width:100%;margin:5px 0;border-color:#e74c3c;color:#e74c3c" onclick="resetSave()">🗑️ BORRAR PARTIDA</button>
+        <button class="menu-btn" style="width:100%;margin:5px 0" onclick="togglePauseSettings()">VOLVER</button>
     </div>
     <canvas id="mapCanvas" style="border:2px solid #f1c40f;background:#000;margin:10px;touch-action:none"></canvas>
 </div>
@@ -1778,6 +1797,32 @@ function syncGraphicsUI() {
         `<button type="button" class="menu-btn" style="width:100%;font-size:12px;padding:10px 8px;margin:0;text-align:left" onclick="toggleGraphics('${k}')">${GRAPHICS_LABELS[k]}: ${graphics[k] ? 'ON' : 'OFF'}</button>`
     ).join('');
     const quality = $('graphics-quality'); if (quality) quality.value = graphics.quality;
+    const pausePanel = $('pause-graphics-options');
+    if (pausePanel) pausePanel.innerHTML = Object.keys(GRAPHICS_LABELS).map(k =>
+        `<button type="button" class="menu-btn" style="width:100%;font-size:12px;padding:10px 8px;margin:0;text-align:left" onclick="toggleGraphics('${k}')">${GRAPHICS_LABELS[k]}: ${graphics[k] ? 'ON' : 'OFF'}</button>`
+    ).join('');
+    const pauseQuality = $('pause-graphics-quality'); if (pauseQuality) pauseQuality.value = graphics.quality;
+    syncSettingButtons();
+}
+function syncSettingButtons() {
+    const labels = { music: 'MÚSICA', ambient: 'AMBIENTE', sound: 'SONIDO' };
+    Object.keys(labels).forEach(k => {
+        const txt = `${labels[k]}: ${settings[k] ? 'ON' : 'OFF'}`;
+        const main = $('btn-' + k); if (main) main.innerText = txt;
+        const pause = $('pause-btn-' + k); if (pause) pause.innerText = txt;
+    });
+}
+function togglePauseSettings() {
+    const panel = $('pause-settings');
+    if (!panel) return;
+    panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+    syncGraphicsUI();
+}
+function togglePauseGraphicsPanel() {
+    const panel = $('pause-graphics-panel');
+    if (!panel) return;
+    panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+    syncGraphicsUI();
 }
 function toggleGraphicsPanel() {
     const panel = $('graphics-panel');
@@ -1819,7 +1864,7 @@ function hideAllMenus() { [ui.mainMenu, ui.settingsMenu, ui.aboutMenu, ui.howtoM
 function toggleSetting(k) {
     settings[k] = !settings[k]; initAudio();
     const label = { music: 'MÚSICA', ambient: 'AMBIENTE', sound: 'SONIDO' }[k];
-    $('btn-' + k).innerText = `${label}: ${settings[k] ? 'ON' : 'OFF'}`;
+    syncSettingButtons();
     if (k === 'music' || k === 'ambient') updateAudioSettings();
     if (k === 'sound') sfx('coin');
 }
@@ -1899,7 +1944,7 @@ function setDestinationFromScreen(clientX, clientY) {
     setDestination(wx, wy, label);
 }
 function openMap() { pauseGame(); gameState = STATE.MAP; ui.controls.style.display = 'none'; ui.fireControls.style.display = 'none'; ui.actionBtn.style.display = 'none'; ui.mapScreen.classList.add('visible'); mapCam = { x: 0, y: 0, zoom: 1 }; updateDestBtn(); drawFullMap(); }
-function closeMap() { ui.mapScreen.classList.remove('visible'); ui.controls.style.display = 'flex'; gameState = STATE.ROAMING; setCannonsActive(cannonsActive); resumeGame(); }
+function closeMap() { const ps = $('pause-settings'); if (ps) ps.style.display = 'none'; ui.mapScreen.classList.remove('visible'); ui.controls.style.display = 'flex'; gameState = STATE.ROAMING; setCannonsActive(cannonsActive); resumeGame(); }
 function goToMainMenu() {
     paused = false; resolving = false;
     enemies = []; rocks = []; islands = []; projectiles = []; wakeParticles = []; explosions = []; roamingSinkingShips = [];
@@ -2218,7 +2263,7 @@ function renderLegend() {
     let h = '';
     if (story.act1Done) {
         h += `<div style="color:#2ecc71;font-size:16px;margin-bottom:8px">✅ ACTO 1 COMPLETADO</div>`;
-        h += `<div style="color:#bdc3c7;font-size:14px;line-height:1.5;margin-bottom:10px">Derrotaste al Fantasma en la noche de Ultratumba y el camino está claro. La historia continúa en la 0.9.0 — Acto 2: La República.</div>`;
+        h += `<div style="color:#bdc3c7;font-size:14px;line-height:1.5;margin-bottom:10px">Derrotaste al Fantasma en la noche de Ultratumba y el camino está claro. Acto 2: La república (Próximamente)</div>`;
     } else {
         const cur = storyCurrent();
         if (cur) {
@@ -2232,10 +2277,10 @@ function renderLegend() {
     h += `<div style="font-size:15px;margin:8px 0 4px">🧩 Fragmentos del mapa: <b>${storyFragCount()}/5</b></div>`;
     for (let i = 1; i <= 5; i++) {
         const has = !!story.fragments[i];
-        const note = i === 4 ? ' (en la 0.9.0)' : (i === 5 ? ' (en la 1.0.0)' : '');
+        const note = (i === 4 || i === 5) ? ' (¡Próximamente!)' : '';
         h += `<div style="font-size:13px;color:${has ? '#2ecc71' : '#888'};line-height:1.6">${has ? '✅' : '🔒'} Fragmento ${i}: ${STORY_FRAG_NAMES[i]}${has ? '' : note}</div>`;
     }
-    h += `<div style="color:#888;font-size:12px;margin-top:12px;line-height:1.5">La historia continúa en la 0.9.0 — Acto 2: La República.<br>El tesoro, la República y el Abismo te esperan.</div>`;
+    h += `<div style="color:#888;font-size:12px;margin-top:12px;line-height:1.5">Acto 2: La república (Próximamente)</div>`;
     el.innerHTML = h;
 }
 function showLegend() {
