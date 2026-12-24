@@ -85,6 +85,7 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
 /* MENSAJES */
 #msg-area{position:absolute;top:15%;width:100%;text-align:center;pointer-events:none;z-index:60}
 .pop-msg{font-size:20px;font-weight:bold;color:#fff;text-shadow:2px 2px 0 #000;animation:fadeUp 4.5s forwards;margin-bottom:5px}
+#merchant-hint{position:absolute;bottom:14%;left:50%;transform:translateX(-50%);max-width:90vw;padding:8px 12px;border:2px solid #f1c40f;border-radius:8px;background:rgba(0,0,0,.82);color:#fff;text-align:center;font-size:14px;font-weight:bold;text-shadow:1px 1px 0 #000;z-index:55;pointer-events:none;display:none}
 /* PRIMER OFICIAL: bocadillo negro a la izquierda, debajo del HUD */
 #first-mate{position:absolute;top:84px;left:10px;max-width:50%;display:flex;align-items:center;gap:5px;background:rgba(0,0,0,.88);border:2px solid #f1c40f;border-radius:10px;padding:4px 8px 4px 4px;z-index:70;pointer-events:none;transform:translateX(-130%);opacity:0;transition:transform .4s ease,opacity .4s ease}
 #achievements-screen{display:none;z-index:160}
@@ -252,6 +253,7 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
 
 <canvas id="gameCanvas"></canvas>
 <div id="msg-area"></div>
+<div id="merchant-hint"></div>
 <div id="first-mate"><img src="images/UI/primer-oficial.png" alt="Primer oficial"><span id="first-mate-text"></span></div>
 <button id="action-btn">ACCIÓN</button>
 <button id="repair-kit-btn"><img src="images/UI/kit-de-reparacion.png" class="ui-ico" alt="" onerror="this.replaceWith('🧰')"><span id="repair-kit-txt">x0</span></button>
@@ -262,7 +264,7 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
     <button class="btn-ui" id="btn-dialog-close" style="padding:5px 20px;font-size:14px" onclick="closeDialog()">Cerrar</button>
 </div>
 <div id="merchant-trade" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#2c3e50;border:3px solid #f1c40f;padding:18px;border-radius:12px;color:#fff;z-index:320;display:none;text-align:center;width:min(88vw,360px);box-shadow:0 0 25px #000">
-    <div style="font-size:22px;font-weight:bold;color:#f1c40f;margin-bottom:6px">⚖️ COMERCIO EN ALTAMAR</div>
+    <div id="merchant-trade-title" style="font-size:22px;font-weight:bold;color:#f1c40f;margin-bottom:6px">⚖️ COMERCIO EN ALTAMAR</div>
     <div id="merchant-trade-info" style="margin-bottom:12px;line-height:1.45"></div>
     <button class="menu-btn" style="width:100%;margin:5px 0" onclick="merchantTrade('buyRum')">Comprar 5 ron · 60G</button>
     <button class="menu-btn" style="width:100%;margin:5px 0" onclick="merchantTrade('sellRum')">Vender 5 ron · +35G</button>
@@ -335,7 +337,7 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
     <div class="about-text" style="text-align:left;max-height:60vh;overflow-y:auto;padding:0 10px">
         🎯 <b>Objetivo:</b> navega, encuentra tesoros, hunde barcos enemigos y hazte rico.<br><br>
         ⛵ <b>Navegar:</b> toca el ancla ⚓ para zarpar. Las flechas giran el barco. Los botones 💣 disparan los cañones.<br><br>
-        🍾 <b>Ron:</b> se gasta mientras navegas. Sin ron, vas a medio gas. Cómpralo en las tabernas.<br><br>
+        🍾 <b>Ron:</b> se gasta mientras navegas. El primer oficial avisará al quedar 5, 2 y 0; el contador del HUD se encenderá en rojo. Sin ron, la tripulación pierde velocidad y moral. Cómpralo en las tabernas.<br><br>
         🗺️ <b>Mapas:</b> te llevan a islas del tesoro. Cava y llévate el botín.<br><br>
         ⚠️ <b>El Cazador:</b> si llevas mucho oro (6000+), te buscará. Huye o pelea.<br><br>
         👻 <b>El Fantasma:</b> solo aparece de noche y no se puede escapar de él. Si lo hundes, gran botín.<br><br>
@@ -344,7 +346,7 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
         ⚓ <b>Puertos:</b> habla con la gente, escucha rumores (100G), compra ron, repara y mejora tu barco. Descansa para guardar la partida.<br><br>
         💀 <b>Naufragios:</b> inspecciona los barcos hundidos: a veces hay botín... y a veces es una trampa.<br><br>
 
-        📜 <b>Misiones:</b> en la taberna de cada puerto hay un tablón: cargamentos, cacerías de objetivos marcados, botines de isla, pasajeros y escoltas de mercantes. Los mercantes que navegan en altamar también comercian si te acercas y te detienes. A veces conviene quedarse con el cargamento o el botín... pero te cazarán como represalia todo un día.<br><br>
+        📜 <b>Misiones:</b> en la taberna de cada puerto hay un tablón: cargamentos, cacerías de objetivos marcados, botines de isla, pasajeros y escoltas de mercantes. Sigue el indicador de escolta para no perder al mercante; su flecha apunta hacia él cuando queda fuera de vista. Los mercantes ⚖️ de altamar comercian si te acercas y te detienes. A veces conviene quedarse con el cargamento o el botín... pero te cazarán como represalia todo un día.<br><br>
 
         ⛈️ <b>Tormentas:</b> cubren todo el mapa. Muy lejos del centro (gris más claro) solo llueve sin daño; en la tormenta fuerte (gris claro) el manejo es complicado y causa daño muy leve; en el ojo (gris oscuro) el manejo es muy complicado y el daño mayor.<br><br>
 
@@ -1392,11 +1394,12 @@ const isNight = () => darkness() > 0.6;
 function saveGame(silent) {
     // Las misiones activas no se conservan al guardar y salir: si sales, se cancelan sin dar oro
     const savedTreasures = treasureSites.filter(t => t.active && !t.missionLoot);
-    const d = { gold: developerMode && Number.isFinite(developerBaseGold) ? developerBaseGold : player.inventory.gold, rum: player.inventory.rum, spawnX: player.savedPos.x, spawnY: player.savedPos.y,
+    const d = { gold: developerMode && Number.isFinite(developerBaseGold) ? developerBaseGold : player.inventory.gold, rum: player.inventory.rum, hp: player.hp, spawnX: player.savedPos.x, spawnY: player.savedPos.y,
         port: player.spawnPort, upgrades: player.upgrades, maps: player.mapCount, treasures: savedTreasures, wrecks: wrecks, rumor: rumorMark, visited: visitedPorts, mission: null,
         bounty: bounty, ownedSkins: player.ownedSkins, equippedSkin: player.equippedSkin, krakenEvent: krakenEventActive, krakenWins: krakenWins, repairKits: player.repairKits, captainRep: captainRep, portRep: portRep, ammo: player.ammo, conquered: conqueredPorts, reconquest: reconquest, fleet: fleet, stats: stats, achievements: unlockedAchievements, story: story };
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) {}
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) { console.error('No se pudo guardar la partida.', e); return false; }
     if (!silent) showMsg("¡CHECKPOINT GUARDADO!", "#2ecc71");
+    return true;
 }
 function loadGame() {
     // Al entrar o recargar partida se cancela cualquier misión pendiente y no se da oro
@@ -1414,6 +1417,7 @@ function loadGame() {
     const u = d.upgrades || {};
     for (const k in CFG.upg) player.upgrades[k] = Math.min(CFG.upg[k].max, Math.max(0, n(u[k], 0)));
     player.upgrades.frontCannon = !!u.frontCannon; player.upgrades.rearCannon = !!u.rearCannon;
+    player.hp = Math.max(1, Math.min(player.maxHp, n(d.hp, player.maxHp)));
     player.mapCount = Math.max(0, n(d.maps, 0));
     treasureSites = Array.isArray(d.treasures) ? d.treasures.filter(t => t && t.active && !t.missionLoot) : [];
     wrecks = Array.isArray(d.wrecks) ? d.wrecks : [];
@@ -1946,12 +1950,34 @@ function setDestinationFromScreen(clientX, clientY) {
 function openMap() { pauseGame(); gameState = STATE.MAP; ui.controls.style.display = 'none'; ui.fireControls.style.display = 'none'; ui.actionBtn.style.display = 'none'; ui.mapScreen.classList.add('visible'); mapCam = { x: 0, y: 0, zoom: 1 }; updateDestBtn(); drawFullMap(); }
 function closeMap() { const ps = $('pause-settings'); if (ps) ps.style.display = 'none'; ui.mapScreen.classList.remove('visible'); ui.controls.style.display = 'flex'; gameState = STATE.ROAMING; setCannonsActive(cannonsActive); resumeGame(); }
 function goToMainMenu() {
+    if (gameState === STATE.SINKING || resolving || player.hp <= 0) {
+        showMsg("¡El barco se hunde! No puedes abandonar a la tripulación.", "#c0392b");
+        return;
+    }
+    if (gameState === STATE.BATTLE || openSeaFighters().length > 0) {
+        showMsg("No puedes abandonar el combate, capitán. Acaba la pelea primero.", "#c0392b");
+        return;
+    }
+    const previousPos = { x: player.savedPos.x, y: player.savedPos.y };
+    const previousBounty = bounty;
+    player.savedPos.x = player.gX; player.savedPos.y = player.gY;
+    bounty = null;
+    if (!saveGame(true)) {
+        player.savedPos = previousPos;
+        bounty = previousBounty;
+        showMsg("No se pudo guardar la partida; sigues en el mar.", "#c0392b");
+        return;
+    }
+    activeMission = null; destination = null;
+    treasureSites = treasureSites.filter(t => !t.missionLoot);
+    merchantShips = [];
+    closeMerchantTrade();
     paused = false; resolving = false;
     enemies = []; rocks = []; islands = []; projectiles = []; wakeParticles = []; explosions = []; roamingSinkingShips = [];
-    sinkingEnemy = null; battleEnemy = null; storm = null; bounty = null; ultratumba = false; ultratumbaTimer = 0;
+    sinkingEnemy = null; battleEnemy = null; storm = null; ultratumba = false; ultratumbaTimer = 0;
     player.speed = 0; player.bounceX = 0; player.bounceY = 0; player.isSailing = false; ui.anchorBtn.classList.remove('sailing');
     resetKeys();
-    ui.mapScreen.classList.remove('visible'); ui.controls.style.display = 'none'; ui.actionBtn.style.display = 'none'; setCannonsActive(false); wasInCombat = false;
+    ui.mapScreen.classList.remove('visible'); ui.controls.style.display = 'none'; ui.actionBtn.style.display = 'none'; $('merchant-hint').style.display = 'none'; setCannonsActive(false); wasInCombat = false;
     if (typeof closeDiceOverlay === 'function') closeDiceOverlay();
     if (typeof closeCaptainOverlay === 'function') closeCaptainOverlay(true);
     gameState = STATE.MENU; exitLandscape(); showMain();
@@ -2139,6 +2165,10 @@ const OFFICER_LINES = {
     fire: ["¡Fuego!", "¡Disparen!", "¡Fuego a discreción!", "¡Que truenen los cañones!"],
     wreckLoot: ["¡Botín!", "¡Tesoro, capitán!", "¡Miren lo que encontramos!"],
     wreckEmpty: ["Nada por aquí... solo madera podrida.", "Vacío. Ni una moneda.", "Este naufragio no tenía nada."],
+    rumLow: ["Quedan 5 de ron, capitán. Conviene reabastecer.", "El ron baja a 5; busquemos un puerto o mercante."],
+    rumCritical: ["¡Solo quedan 2 de ron! La tripulación empieza a flaquear.", "¡Dos botellas, capitán! No nos queda mucho."],
+    rumEmpty: ["¡Sin ron! La moral y la tripulación están en riesgo.", "¡Se acabó el ron! La marinería pierde el ánimo y el barco, velocidad."],
+    rumReminder: ["No olviden el ron, capitán. Queda poco.", "La tripulación necesita ron antes de que se agote."],
     kraken: ["¡EL KRAKEN! ¡Que los dioses nos ayuden!", "¡Es el Kraken, capitán!", "¡El monstruo ha despertado!"]
 };
 const officerLastIdx = {};
@@ -2164,6 +2194,32 @@ function officerSay(text) {
         el.classList.add('leaving'); // sale deslizando a la izquierda
         firstMateHideTimer = setTimeout(() => el.classList.remove('leaving'), 450);
     }, 2000);
+}
+function updateRumWarnings() {
+    const rum = Math.max(0, player.inventory.rum);
+    const previousRum = lastRumAmount;
+    lastRumAmount = rum;
+    [5, 2, 0].forEach(threshold => { if (rum > threshold) rumWarned[threshold] = false; });
+    const crossed = [0, 2, 5].find(threshold => previousRum > threshold && rum <= threshold && !rumWarned[threshold]);
+    if (crossed !== undefined) {
+        rumWarned[crossed] = true;
+        [5, 2, 0].forEach(threshold => { if (rum <= threshold) rumWarned[threshold] = true; });
+        const key = crossed === 0 ? 'rumEmpty' : crossed === 2 ? 'rumCritical' : 'rumLow';
+        const text = crossed === 0 ? "¡Sin ron! La moral y la tripulación están en riesgo; el barco pierde velocidad." :
+            crossed === 2 ? "¡Solo quedan 2 de ron! Reabastece pronto: la tripulación empieza a flaquear." :
+                "Quedan 5 de ron. Reabastece pronto en un puerto o con un mercante ⚖️.";
+        officerSayKind(key);
+        showMsg(text, crossed <= 2 ? '#c0392b' : '#e67e22');
+        rumReminderTimer = 600;
+        return;
+    }
+    if (rum > 5) { rumReminderTimer = 0; return; }
+    if (rumReminderTimer > 0) rumReminderTimer--;
+    else {
+        officerSayKind('rumReminder');
+        showMsg(rum === 0 ? "¡Sin ron! La moral y la tripulación siguen en riesgo." : `Quedan ${rum} de ron; busca cómo reabastecerte.`, '#e67e22');
+        rumReminderTimer = 600;
+    }
 }
 let lastSightedSay = -999, lastFireSay = -999; // enfriamientos del oficial (gameTime)
 // ---------------- LOGROS ----------------
@@ -2354,16 +2410,23 @@ function spawnSplash(x, y) { // salpicadura cuando una bala de cañón cae al ma
 // Colisión de barcos con islas, puertos e islas rocosas: los empuja fuera y los desvía por la tangente
 function collideObstacles(o) {
     const normA = ang => { while (ang > Math.PI) ang -= Math.PI * 2; while (ang < -Math.PI) ang += Math.PI * 2; return ang; };
+    const deflect = (radial, heading) => {
+        // El rumbo usa (sin θ, -cos θ), así que convierte el vector tangente a ese convenio.
+        const tangentA = Math.atan2(-Math.sin(radial), -Math.cos(radial));
+        const tangentB = tangentA + Math.PI;
+        return Math.abs(normA(tangentA - heading)) <= Math.abs(normA(tangentB - heading)) ? tangentA : tangentB;
+    };
     const hit = (x, y, r) => {
-        const minR = r + Math.max(0, (o.size || 20) - 18);
+        const minR = r + Math.max(0, (o.size || 20) - 18) + 8;
         const d = dist(o.x, o.y, x, y);
         if (d >= minR) return;
         const a = d > 0.001 ? Math.atan2(o.y - y, o.x - x) : Math.random() * Math.PI * 2;
         o.x = x + Math.cos(a) * minR;
         o.y = y + Math.sin(a) * minR;
-        const tangent = Math.abs(normA(a - o.angle)) < Math.abs(normA(a + Math.PI - o.angle)) ? a : a + Math.PI;
-        o.angle = tangent;
-        if ('wanderA' in o) o.wanderA = tangent;
+        const tangentHeading = deflect(a, o.angle);
+        o.angle = tangentHeading;
+        if ('wanderA' in o) o.wanderA = tangentHeading;
+        if (typeof o.speed === 'number' && o.speed < 0) o.speed = 0;
     };
     islands.forEach(i => hit(i.x, i.y, i.radius - 15));
     treasureSites.forEach(t => hit(t.x, t.y, t.radius - 15));
@@ -2373,9 +2436,15 @@ function collideObstacles(o) {
 
 // Empuja al jugador fuera de un círculo; devuelve true si hubo choque
 function pushOut(x, y, minD, keepD, spd) {
-    if (dist(player.gX, player.gY, x, y) >= minD) return false;
-    const a = Math.atan2(player.gY - y, player.gX - x);
-    player.gX = x + Math.cos(a) * keepD; player.gY = y + Math.sin(a) * keepD; player.speed = spd;
+    const d = dist(player.gX, player.gY, x, y);
+    if (d >= minD) return false;
+    const a = d > 0.001 ? Math.atan2(player.gY - y, player.gX - x) : player.angle;
+    const safeD = Math.max(keepD, minD + 8);
+    player.gX = x + Math.cos(a) * safeD; player.gY = y + Math.sin(a) * safeD;
+    const tangentA = Math.atan2(-Math.sin(a), -Math.cos(a)), tangentB = tangentA + Math.PI;
+    const normA = ang => { while (ang > Math.PI) ang -= Math.PI * 2; while (ang < -Math.PI) ang += Math.PI * 2; return ang; };
+    player.angle = Math.abs(normA(tangentA - player.angle)) <= Math.abs(normA(tangentB - player.angle)) ? tangentA : tangentB;
+    player.speed = Math.max(0, player.speed * 0.5);
     return true;
 }
 
@@ -2384,10 +2453,13 @@ function pushOut(x, y, minD, keepD, spd) {
 let merchantShips = [];
 let merchantSpawnTimer = 900;
 let activeMerchantTrade = null;
+const MERCHANT_NAMES = ['La Gaviota', 'El Viento Alegre', 'La Perla Errante', 'El Albatros', 'La Estrella del Sur', 'El Buen Rumbo', 'La Dama del Mar', 'El Pez Volador'];
+const rumWarned = { 5: false, 2: false, 0: false };
+let rumReminderTimer = 0, lastRumAmount = player.inventory.rum;
 function makeMerchant(x, y, destPort, escort) {
     const type = Math.random() < 0.7 ? 'bergantin' : 'carabela';
     const d = shipDef(type);
-    return { x, y, angle: Math.atan2(destPort.x - x, -(destPort.y - y)), hp: escort ? 220 : d.hp, maxHp: escort ? 220 : d.hp, size: d.size, type, speed: escort ? 1.15 : d.speed, dest: destPort.name, escort: !!escort, arrived: false, tradeCD: 0 };
+    return { x, y, angle: Math.atan2(destPort.x - x, -(destPort.y - y)), hp: escort ? 260 : d.hp, maxHp: escort ? 260 : d.hp, size: d.size, type, speed: escort ? 1.6 : d.speed, dest: destPort.name, name: MERCHANT_NAMES[Math.floor(Math.random() * MERCHANT_NAMES.length)], escort: !!escort, arrived: false, tradeCD: 0 };
 }
 function spawnRoamingMerchant() {
     if (merchantShips.filter(m => !m.escort).length >= 2 || ports.length < 2) return;
@@ -2431,6 +2503,16 @@ function updateMerchantShips() {
         const dDest = dist(m.x, m.y, dest.x, dest.y);
         const dPlayer = dist(m.x, m.y, player.gX, player.gY);
         if (m.escort && activeMission && activeMission.kind === 'escolta') {
+            if (dPlayer > 1300) {
+                if (!m.distanceWarned || ++m.distanceWarningTimer >= 600) {
+                    showMsg(`¡Te estás alejando de la escolta! ${m.name} espera a ${fmtDist(dPlayer)}.`, '#e67e22');
+                    m.distanceWarned = true;
+                    m.distanceWarningTimer = 0;
+                }
+            } else {
+                m.distanceWarned = false;
+                m.distanceWarningTimer = 0;
+            }
             const total = Math.max(1, activeMission.dist || dDest);
             const progress = Math.max(0, Math.min(1, 1 - dDest / total));
             if (activeMission.ambush && !activeMission.ambushRolled && progress >= activeMission.ambushAt) {
@@ -2468,18 +2550,29 @@ function updateMerchantShips() {
         turnToward(m, Math.atan2(dest.x - m.x, -(dest.y - m.y)), 0.035);
         m.x += Math.sin(m.angle) * m.speed;
         m.y += -Math.cos(m.angle) * m.speed;
+        collideObstacles(m);
     });
-    merchantShips = merchantShips.filter(m => !m.arrived && dist(m.x, m.y, player.gX, player.gY) < 5200);
+    merchantShips = merchantShips.filter(m => !m.arrived && (m.escort || dist(m.x, m.y, player.gX, player.gY) < 5200));
 }
 function openMerchantTrade(m) {
+    if (!m || m.arrived || dist(player.gX, player.gY, m.x, m.y) >= 190 || !isPlayerStopped()) {
+        showMsg("Acércate y detente junto al mercante para comerciar.", "#f1c40f");
+        return;
+    }
     activeMerchantTrade = m;
+    $('merchant-trade-title').innerText = `⚖️ COMERCIO · ${m.name}`;
     const info = $('merchant-trade-info');
-    if (info) info.innerHTML = `"Buen viento, capitán. Comerciemos sin cañonazos."<br><b>${player.inventory.gold}G</b> · <b>${player.inventory.rum} ron</b> · <b>${player.repairKits}/3 kits</b>`;
+    if (info) info.innerHTML = `"Buen viento, capitán. Comerciemos sin cañonazos."<br><b>${player.inventory.gold}G</b> · <b>${player.inventory.rum} ron</b> · <b>${player.repairKits}/3 kits</b><br>${m.tradeCD > 0 ? `El mercante necesita ${Math.ceil(m.tradeCD / 60)} s antes de otra operación.` : 'Acércate y detente para comerciar.'}`;
     $('merchant-trade').style.display = 'block';
 }
 function closeMerchantTrade() { $('merchant-trade').style.display = 'none'; activeMerchantTrade = null; }
 function merchantTrade(kind) {
     if (!activeMerchantTrade) return;
+    if (activeMerchantTrade.tradeCD > 0) return showMsg(`El mercante necesita ${Math.ceil(activeMerchantTrade.tradeCD / 60)} s antes de otra operación.`, '#e67e22');
+    if (dist(player.gX, player.gY, activeMerchantTrade.x, activeMerchantTrade.y) >= 190 || !isPlayerStopped()) {
+        closeMerchantTrade();
+        return showMsg("El mercante se ha alejado. Acércate y detente para comerciar.", "#e67e22");
+    }
     if (kind === 'buyRum') {
         if (player.inventory.gold < 60) return showMsg('No tienes suficiente oro', '#e74c3c');
         player.inventory.gold -= 60; player.inventory.rum += 5;
@@ -2491,6 +2584,7 @@ function merchantTrade(kind) {
         if (player.inventory.gold < 90) return showMsg('No tienes suficiente oro', '#e74c3c');
         player.inventory.gold -= 90; player.repairKits++;
     }
+    activeMerchantTrade.tradeCD = 300;
     sfx('coin'); saveGame(true); openMerchantTrade(activeMerchantTrade);
 }
 
@@ -3941,8 +4035,9 @@ function update() {
             // debe quedar activa de dia (antes duraba 5 min y la noche solo 3 min).
             if (!n) { ultratumba = false; const gi = enemies.findIndex(e => e.type === 'ghost'); if (gi >= 0) { enemies.splice(gi, 1); showMsg("El Fantasma se desvanece con el amanecer", "#2ecc71"); updateCombatMusic(); } }
         }
-        if (player.isSailing && ++player.rumConsumptionTimer > 1800) { if (player.inventory.rum > 0) { player.inventory.rum--; if (player.inventory.rum === 0) showMsg("¡Te quedaste sin ron! Vas a medio gas", "#e67e22"); } player.rumConsumptionTimer = 0; }
+        if (player.isSailing && ++player.rumConsumptionTimer > 1800) { if (player.inventory.rum > 0) player.inventory.rum--; player.rumConsumptionTimer = 0; }
     }
+    if (gameState === STATE.ROAMING || gameState === STATE.BATTLE) updateRumWarnings();
 
     if (gameState === STATE.ROAMING || gameState === STATE.BATTLE) {
         let spd = maxSpeed() * Math.max(0.4, player.hp / player.maxHp);
@@ -4004,6 +4099,7 @@ function update() {
 
     if (gameState === STATE.ROAMING) {
         let inRange = false; currentAction = null;
+        const merchantHint = $('merchant-hint');
         const stopped = isPlayerStopped();
         ports.forEach(p => {
             const d = dist(player.gX, player.gY, p.x, p.y);
@@ -4023,9 +4119,34 @@ function update() {
         castaways.forEach(c => {
             if (c.active && dist(player.gX, player.gY, c.x, c.y) < 150 && stopped) { ui.actionBtn.style.display = 'block'; ui.actionBtn.innerText = "🛟 RESCATAR"; currentAction = () => rescueCastaway(c); inRange = true; }
         });
+        let nearbyMerchant = null, nearestMerchantDistance = 280;
         merchantShips.forEach(m => {
-            if (!m.arrived && dist(player.gX, player.gY, m.x, m.y) < 190 && stopped) { ui.actionBtn.style.display = 'block'; ui.actionBtn.innerText = m.escort ? '⚖️ HABLAR CON EL MERCANTE' : '⚖️ COMERCIAR'; currentAction = () => openMerchantTrade(m); inRange = true; }
+            if (m.arrived) return;
+            const d = dist(player.gX, player.gY, m.x, m.y);
+            if (d < nearestMerchantDistance) { nearbyMerchant = m; nearestMerchantDistance = d; }
+            if (d < 190 && stopped) {
+                ui.actionBtn.style.display = 'block';
+                if (m.tradeCD > 0) {
+                    const seconds = Math.ceil(m.tradeCD / 60);
+                    ui.actionBtn.innerText = `⚖️ ${m.name} · ${seconds}s`;
+                    currentAction = () => showMsg(`El mercante necesita ${seconds} s antes de otra operación.`, '#e67e22');
+                } else {
+                    ui.actionBtn.innerText = `⚖️ COMERCIAR · ${m.name}`;
+                    currentAction = () => openMerchantTrade(m);
+                }
+                inRange = true;
+            }
         });
+        if (merchantHint) {
+            if (nearbyMerchant) {
+                merchantHint.style.display = 'block';
+                if (nearestMerchantDistance < 190 && stopped && nearbyMerchant.tradeCD > 0) {
+                    merchantHint.innerText = `⚖️ ${nearbyMerchant.name}: comercio en espera (${Math.ceil(nearbyMerchant.tradeCD / 60)} s).`;
+                } else {
+                    merchantHint.innerText = `⚖️ ${nearbyMerchant.name}: acércate y detente para comerciar.`;
+                }
+            } else merchantHint.style.display = 'none';
+        }
         if (!inRange) ui.actionBtn.style.display = 'none';
         islands.forEach(i => pushOut(i.x, i.y, i.radius - 20, i.radius - 15, -0.5));
         if (destination && !destination.hunt) { const dDest = dist(player.gX, player.gY, destination.x, destination.y); if (dDest < 1000 && !destNearSaid) { destNearSaid = true; officerSayKind('destNear'); } else if (dDest >= 1000) destNearSaid = false; }
@@ -4584,10 +4705,34 @@ function draw() {
         if (!vis(p, 160)) return;
         const k = SPR[m.type] || 'shipBergantin';
         drawSprite(k, p.x, p.y, m.size * 3, shipDrawAngle(m.type, m.angle), 1, false, FB[k]);
-        ctx.font = '18px Arial'; ctx.textAlign = 'center'; ctx.fillText(m.escort ? '🛡️' : '⚖️', p.x, p.y - 52);
+        ctx.font = 'bold 13px Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.9)'; ctx.fillStyle = '#f9e79f';
+        const label = m.escort ? `🛡 ${m.name} · ${fmtDist(dist(player.gX, player.gY, m.x, m.y))} · ${Math.ceil(m.hp)}/${m.maxHp} HP` : `⚖ ${m.name} → ${m.dest}`;
+        ctx.strokeText(label, p.x, p.y - 54); ctx.fillText(label, p.x, p.y - 54);
         ctx.fillStyle = 'black'; ctx.fillRect(p.x - 24, p.y - 44, 48, 5);
         ctx.fillStyle = '#2ecc71'; ctx.fillRect(p.x - 24, p.y - 44, 48 * Math.max(0, m.hp / m.maxHp), 5);
     });
+    if (activeMission && activeMission.kind === 'escolta') {
+        const escort = merchantShips.find(m => m.escort && !m.arrived);
+        if (escort) {
+            const p = getScr(escort.x, escort.y);
+            if (!vis(p, 24)) {
+                const dx = p.x - cx, dy = p.y - cy;
+                const scale = Math.min((cx - 38) / Math.max(1, Math.abs(dx)), (cy - 38) / Math.max(1, Math.abs(dy)));
+                const x = cx + dx * scale, y = cy + dy * scale;
+                const angle = Math.atan2(dy, dx);
+                ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+                ctx.fillStyle = '#f1c40f'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.moveTo(15, 0); ctx.lineTo(-10, -9); ctx.lineTo(-10, 9); ctx.closePath(); ctx.fill(); ctx.stroke();
+                ctx.restore();
+                ctx.font = 'bold 12px Arial'; ctx.textAlign = x < cx ? 'left' : 'right';
+                ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.fillStyle = '#f9e79f';
+                const labelX = x + (x < cx ? 16 : -16);
+                const labelY = Math.max(16, Math.min(H - 12, y - 10));
+                const label = `${escort.name} · ${fmtDist(dist(player.gX, player.gY, escort.x, escort.y))}`;
+                ctx.strokeText(label, labelX, labelY); ctx.fillText(label, labelX, labelY);
+            }
+        }
+    }
     enemies.forEach(e => {
         if (isNaN(e.x)) return;
         const p = getScr(e.x, e.y);
@@ -4721,9 +4866,14 @@ function draw() {
         drawHudIcon('uiGold', 10, 27, 20, '💰');
         ctx.fillText(goldStr, 34, 43);
         const rumX = Math.max(98, 34 + ctx.measureText(goldStr).width + 14);
-        ctx.fillStyle = player.inventory.rum <= 0 ? '#e74c3c' : '#e67e22';
+        ctx.fillStyle = player.inventory.rum <= 2 ? '#c0392b' : player.inventory.rum <= 5 ? '#e74c3c' : '#e67e22';
         drawHudIcon('uiRum', rumX, 27, 20, '🍾');
+        if (player.inventory.rum <= 5) ctx.globalAlpha = Math.sin(gameTime * 6) > 0 ? 1 : 0.45;
         ctx.fillText(String(player.inventory.rum), rumX + 24, 43);
+        if (player.inventory.rum <= 5) {
+            ctx.globalAlpha = 1;
+            ctx.fillText('!', rumX + 24 + ctx.measureText(String(player.inventory.rum)).width + 2, 43);
+        }
         const ammoX = Math.max(150, rumX + 60);
         ctx.fillStyle = player.ammo <= 0 ? '#e74c3c' : '#f1c40f';
         ctx.fillText('💣' + String(player.ammo), ammoX + 24, 43);
