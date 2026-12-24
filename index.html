@@ -303,7 +303,7 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
         <div id="graphics-panel" style="display:none;width:min(86vw,330px);box-sizing:border-box;background:rgba(0,0,0,.55);border:2px solid #f1c40f;border-radius:8px;padding:12px;margin:4px 0 12px;color:#fff;text-align:center">
             <div style="color:#f1c40f;font-weight:bold;margin-bottom:10px">PERSONALIZA LOS EFECTOS</div>
             <label style="display:block;font-weight:bold;margin-bottom:5px">CALIDAD DE EFECTOS</label>
-            <select id="graphics-quality" onchange="setGraphicsQuality(this.value)" style="width:100%;padding:9px;background:#17232f;color:#fff;border:1px solid #f1c40f;font:bold 14px 'Courier New',monospace;margin-bottom:10px">
+            <select id="graphics-quality" onchange="setGraphicsQuality(this.value, true)" style="width:100%;padding:9px;background:#17232f;color:#fff;border:1px solid #f1c40f;font:bold 14px 'Courier New',monospace;margin-bottom:10px">
                 <option value="original">ORIGINAL</option><option value="high">ALTA</option><option value="medium">MEDIA</option><option value="low">BAJA</option>
             </select>
             <div id="graphics-options" style="display:flex;flex-direction:column;gap:7px;text-align:left"></div>
@@ -356,7 +356,7 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
 <div id="map-screen" class="ui-layer" onclick="if(event.target===this)closeMap()">
     <div class="map-options">
         <h2>MAPA DE NAVEGACIÓN</h2>
-        <button class="btn-ui" onclick="closeMap()">▶ REANUDAR</button>
+        <button class="btn-ui" onclick="closeMap()">▶ REANUDAR</button>        <button class="btn-ui" onclick="zoomMap(1.4)">＋ ACERCAR MAPA</button>        <button class="btn-ui" onclick="zoomMap(1/1.4)">－ ALEJAR MAPA</button>        <div style="color:#bdc3c7;font-size:12px;margin:4px 0 8px">Rueda, doble clic o pellizco para acercar; arrastra para mover</div>
         <button class="btn-ui" onclick="togglePauseSettings()">⚙️ AJUSTES</button>
         <button class="btn-ui" onclick="goToMainMenu()">🏠 MENÚ PRINCIPAL</button>
         <button class="btn-ui" id="btn-clear-dest" onclick="clearDestination()" style="display:none">❌ QUITAR DESTINO</button>
@@ -370,7 +370,7 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
         <div id="pause-graphics-panel" style="display:none;background:rgba(0,0,0,.55);border:2px solid #f1c40f;border-radius:8px;padding:12px;margin:6px 0 12px;text-align:center">
             <div style="color:#f1c40f;font-weight:bold;margin-bottom:10px">PERSONALIZA LOS EFECTOS</div>
             <label style="display:block;font-weight:bold;margin-bottom:5px">CALIDAD DE EFECTOS</label>
-            <select id="pause-graphics-quality" onchange="setGraphicsQuality(this.value)" style="width:100%;padding:9px;background:#17232f;color:#fff;border:1px solid #f1c40f;font:bold 14px 'Courier New',monospace;margin-bottom:10px">
+            <select id="pause-graphics-quality" onchange="setGraphicsQuality(this.value, true)" style="width:100%;padding:9px;background:#17232f;color:#fff;border:1px solid #f1c40f;font:bold 14px 'Courier New',monospace;margin-bottom:10px">
                 <option value="original">ORIGINAL</option><option value="high">ALTA</option><option value="medium">MEDIA</option><option value="low">BAJA</option>
             </select>
             <div id="pause-graphics-options" style="display:flex;flex-direction:column;gap:7px;text-align:left"></div>
@@ -1327,7 +1327,7 @@ const ANIM_STEP = { portHome: 0.36, portSmall: 0.36, portMed: 0.36, portBig: 0.3
 
 let enemies = [], rocks = [], islands = [], projectiles = [], wakeParticles = [], explosions = [], wrecks = [], roamingSinkingShips = [];
 let skirmishCD = 12000; // frames hasta buscar la proxima batalla entre barcos
-let destination = null; // destino marcado en el mapa {x, y} o null
+let destination = null; // Destino marcado en el mapa {x, y} o null
 let destNearSaid = false; // el oficial ya aviso que estamos cerca del destino
 let pendingRumor = null, rumorMark = null; // rumor en pantalla y su marca X {x, y, fake}
 let visitedPorts = []; // puertos descubiertos (bonus primera visita)
@@ -1834,9 +1834,9 @@ function toggleGraphics(key) {
     if (!(key in GRAPHICS_LABELS)) return;
     graphics[key] = !graphics[key]; saveGraphics(); syncGraphicsUI();
 }
-function setGraphicsQuality(value) {
+function setGraphicsQuality(value, applyPreset) {
     if (!['original','high','medium','low'].includes(value)) return;
-    graphics.quality = value; saveGraphics();
+    graphics.quality = value; if (applyPreset) { const on = value === 'high', mid = value === 'medium'; graphics.nightLights = on || mid; graphics.dayTint = on || mid; graphics.stormFx = on; graphics.waterFx = on || mid; graphics.cannonFlash = on || mid; } saveGraphics(); syncGraphicsUI();
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low'; mapCtx.imageSmoothingEnabled = true; mapCtx.imageSmoothingQuality = 'low';
 }
 setGraphicsQuality(graphics.quality);
@@ -1959,7 +1959,7 @@ function goToMainMenu() {
 mapCanvas.addEventListener('touchstart', e => {
     e.preventDefault();
     if (e.touches.length === 1) { mapDrag.active = true; mapDrag.startX = e.touches[0].clientX; mapDrag.startY = e.touches[0].clientY; mapDrag.lastX = mapCam.x; mapDrag.lastY = mapCam.y; mapDrag.tapX = e.touches[0].clientX; mapDrag.tapY = e.touches[0].clientY; mapDrag.tapT = Date.now(); }
-    else if (e.touches.length === 2) mapDrag.dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    else if (e.touches.length === 2) { mapDrag.tapT = 0; mapDrag.active = false; mapDrag.dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); }
 }, { passive: false });
 mapCanvas.addEventListener('touchmove', e => {
     e.preventDefault();
@@ -1978,7 +1978,7 @@ mapCanvas.addEventListener('touchend', e => {
     }
     mapDrag.tapT = 0;
 });
-mapCanvas.addEventListener('mousedown', e => { mapDrag.mouse = { x: e.clientX, y: e.clientY }; });
+function zoomMapAt(f, clientX, clientY) { const r = mapCanvas.getBoundingClientRect(); const innerW = r.width - mapCanvas.clientLeft * 2, innerH = r.height - mapCanvas.clientTop * 2; const sx = (clientX - r.left - mapCanvas.clientLeft) * (mapCanvas.width / innerW), sy = (clientY - r.top - mapCanvas.clientTop) * (mapCanvas.height / innerH); const cx = mapCanvas.width / 2, cy = mapCanvas.height / 2, scale = cx / 70000; const wx = (sx - cx - mapCam.x) / (mapCam.zoom * scale), wy = (sy - cy - mapCam.y) / (mapCam.zoom * scale); mapCam.zoom = Math.max(0.5, Math.min(5, mapCam.zoom * f)); mapCam.x = sx - cx - wx * scale * mapCam.zoom; mapCam.y = sy - cy - wy * scale * mapCam.zoom; drawFullMap(); }function zoomMap(f) { const r = mapCanvas.getBoundingClientRect(); zoomMapAt(f, r.left + r.width / 2, r.top + r.height / 2); }mapCanvas.addEventListener('wheel', e => { e.preventDefault(); zoomMapAt(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX, e.clientY); }, { passive: false });mapCanvas.addEventListener('dblclick', e => { e.preventDefault(); zoomMapAt(1.5, e.clientX, e.clientY); });mapCanvas.addEventListener('mousedown', e => { mapDrag.mouse = { x: e.clientX, y: e.clientY }; mapDrag.lastX = mapCam.x; mapDrag.lastY = mapCam.y; });mapCanvas.addEventListener('mousemove', e => { if (!mapDrag.mouse) return; mapCam.x = mapDrag.lastX + e.clientX - mapDrag.mouse.x; mapCam.y = mapDrag.lastY + e.clientY - mapDrag.mouse.y; drawFullMap(); });
 mapCanvas.addEventListener('mouseup', e => {
     if (mapDrag.mouse && Math.hypot(e.clientX - mapDrag.mouse.x, e.clientY - mapDrag.mouse.y) < 12 && Date.now() - mapDrag.lastTapAt > 500) setDestinationFromScreen(e.clientX, e.clientY);
     mapDrag.mouse = null;
