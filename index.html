@@ -2458,11 +2458,29 @@ function showMsg(text, color) {
     const el = document.createElement('div'); el.className = 'pop-msg'; el.innerText = text; el.style.color = color || 'white';
     $('msg-area').appendChild(el); setTimeout(() => el.remove(), 4500);
 }
-function spawnExplosion(x, y, color) {
-    for (let i = 0; i < 20; i++) explosions.push({ x, y, vx: (Math.random() - 0.5) * 8, vy: (Math.random() - 0.5) * 8, size: Math.floor(Math.random() * 8 + 4), life: 1.5, color: color || '#e67e22' });
+function fxAdd(k, x, y, n, spd, life, size, o = {}) {
+    for (let i = 0; i < n; i++) {
+        const a = Math.random()*Math.PI*2, v = spd*(.3 + Math.random()*.7), m = life*(.7 + Math.random()*.6);
+        explosions.push({ k, x, y, vx: Math.cos(a)*v, vy: Math.sin(a)*v, d: .92, g: 0, life: m, m, size: size*(.6 + Math.random()*.8), rot: a, ...o });
+    }
+    if (explosions.length > 600) explosions.splice(0, explosions.length - 600);
 }
-function spawnSplash(x, y) { // salpicadura cuando una bala de cañón cae al mar sin golpear a nadie
-    for (let i = 0; i < 6; i++) explosions.push({ x, y, vx: (Math.random() - 0.5) * 3, vy: (Math.random() - 0.5) * 3 - 1, size: Math.floor(Math.random() * 4 + 2), life: 0.7, color: '#aed6f1' });
+function spawnExplosion(x, y, color) {
+    if (color === '#5dade2' || color === '#aed6f1') { spawnSplash(x, y); spawnSplash(x, y); return; }
+    const b = color === '#e74c3c' ? 1.8 : 1, tint = color === '#8e44ad' || color === '#2ecc71' ? color : '#ffd36b';
+    fxAdd('drop', x, y, 8*b, 3.5*b, .7, 2.5);
+    fxAdd('smoke', x, y, 7*b, 1.4*b, 1.6*b, 13*b, { d: .96, g: -.012 });
+    fxAdd('wood', x, y, 9*b, 4.5*b, 1.1, 7, { d: .93, c: '#8a5a2b' });
+    fxAdd('fire', x, y, 7*b, 2.2*b, .55*b, 13*b);
+    fxAdd('spark', x, y, 12*b, 7*b, .55, 2, { d: .9, c: tint });
+    fxAdd('ring', x, y, 1, 0, .4, 40*b);
+    fxAdd('flash', x, y, 1, 0, .18, 38*b);
+}
+function spawnSplash(x, y) { // columna de agua cuando una bala cae al mar
+    fxAdd('ring', x, y, 1, 0, .7, 22);
+    fxAdd('ring', x, y, 1, 0, .45, 12);
+    fxAdd('drop', x, y, 12, 2.8, .7, 3);
+    fxAdd('foam', x, y, 5, .7, .8, 9);
 }
 // Colisión de barcos con islas, puertos e islas rocosas: los empuja fuera y los desvía por la tangente
 function collideObstacles(o) {
@@ -4128,7 +4146,7 @@ function update() {
         if (player.speed > 0.3) wakeParticles.push({ x: player.gX - Math.sin(player.angle) * 30, y: player.gY + Math.cos(player.angle) * 30, life: 1, size: Math.random() * 3 + 3 });
     }
     wakeParticles.forEach(p => p.life -= 0.02); wakeParticles = wakeParticles.filter(p => p.life > 0);
-    explosions.forEach(p => { p.x += p.vx; p.y += p.vy; p.life -= 0.02; }); explosions = explosions.filter(p => p.life > 0);
+    explosions.forEach(p => { p.vx *= p.d; p.vy = p.vy * p.d + p.g; p.x += p.vx; p.y += p.vy; p.life -= 0.02; }); explosions = explosions.filter(p => p.life > 0);
     if (sinkingEnemy) { sinkingEnemy.alpha = Math.max(0, sinkingEnemy.alpha - 0.006); sinkingEnemy.scale = Math.max(0.3, sinkingEnemy.scale - 0.004); sinkingEnemy.angle += 0.012; }
     for (let i = roamingSinkingShips.length - 1; i >= 0; i--) {
         const s = roamingSinkingShips[i];
@@ -4737,6 +4755,74 @@ function drawWake(o, gx, gy, r, getScr) {
     }
     ctx.restore();
 }
+const hurt = { hp: 0, t: -99 };
+const FIRE = softPuff('255,120,25'), CORE = softPuff('255,240,180'), SMOKE = softPuff('55,50,50');
+function drawImpacts(getScr, W, H) {
+    for (const e of explosions) {
+        const p = getScr(e.x, e.y), f = Math.max(0, Math.min(1, e.life/e.m)), a = 1 - f;
+        if (p.x < -90 || p.x > W + 90 || p.y < -90 || p.y > H + 90) continue;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.globalAlpha = f;
+        const puff = (img, r) => ctx.drawImage(img, -r, -r, r*2, r*2);
+        if (e.k === 'flash' || e.k === 'fire') {
+            ctx.globalCompositeOperation = 'lighter';
+            const r = e.size*(e.k === 'fire' ? .6 + a : 1 + a*.5);
+            puff(FIRE, r); puff(CORE, r*.55*f);
+        } else if (e.k === 'smoke') { ctx.globalAlpha = .6*f*Math.min(1, a*5); puff(SMOKE, e.size*(.6 + a*1.6)); }
+        else if (e.k === 'ring') {
+            ctx.strokeStyle = '#eaf8ff'; ctx.lineWidth = 1 + 3*f; ctx.scale(1, .7);
+            ctx.beginPath(); ctx.arc(0, 0, 4 + e.size*Math.sqrt(a), 0, Math.PI*2); ctx.stroke();
+        } else if (e.k === 'spark') {
+            ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = e.c; ctx.lineWidth = e.size*f + .5;
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-e.vx*3, -e.vy*3); ctx.stroke();
+        } else if (e.k === 'wood') {
+            const lift = Math.sin(a*Math.PI)*14;
+            ctx.translate(0, -lift); ctx.rotate(e.rot + a*9); ctx.globalAlpha = Math.min(1, f*2.5);
+            ctx.fillStyle = e.c; ctx.fillRect(-e.size/2, -1.5, e.size, 3);
+        } else {
+            ctx.fillStyle = '#d8f3ff';
+            ctx.beginPath(); ctx.arc(0, e.k === 'drop' ? -Math.sin(a*Math.PI)*16 : 0, e.size*(e.k === 'foam' ? .5 + a : f + .3), 0, Math.PI*2);
+            if (e.k === 'foam') ctx.globalAlpha = .45*f;
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+    const hit = Math.max(0, 1 - Math.abs(gameTime - hurt.t)/1.8);
+    if (hit > 0 && gameState !== STATE.MENU) drawVignette(W, H, '200,20,10', 0, .6*hit);
+}
+// Base flotante común: ondas y balanceo
+function floatBase(x, y, seed) {
+    ctx.save(); ctx.translate(x, y + Math.sin(gameTime*2 + seed)*2.5);
+    ctx.strokeStyle = '#e4f8ff'; ctx.lineWidth = 2;
+    for (const k of [0, .5]) {
+        const a = (gameTime*.5 + k) % 1; ctx.globalAlpha = .6*(1 - a);
+        ctx.beginPath(); ctx.ellipse(0, 9, 20 + a*18, 8 + a*8, 0, 0, Math.PI*2); ctx.stroke();
+    }
+    ctx.globalAlpha = 1; ctx.rotate(Math.sin(gameTime*1.5 + seed)*.1);
+}
+function box(color, x, y, w, h) { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); }
+function drawChest(x, y, seed) {
+    floatBase(x, y, seed);
+    box('#3d2110', -19, -7, 38, 21); box('#8b5428', -17, -5, 34, 17);
+    ctx.fillStyle = '#a56a33'; ctx.strokeStyle = '#3d2110'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-19, -7); ctx.quadraticCurveTo(0, -25, 19, -7); ctx.closePath(); ctx.fill(); ctx.stroke();
+    for (const bx of [-13, 9]) box('#e8b923', bx, -13, 4, 27);
+    box('#e8b923', -19, -8, 38, 3); box('#ffe27a', -4, -8, 8, 9); box('#3d2110', -1, -5, 2, 4);
+    const g = Math.max(0, Math.sin(gameTime*3 + seed))*7;
+    box('#fffbe0', 11 - g, -17, g*2, 1.5); box('#fffbe0', 11, -17 - g, 1.5, g*2);
+    ctx.restore();
+}
+function drawCastaway(x, y, seed) {
+    floatBase(x, y, seed);
+    for (let i = 0; i < 4; i++) { box('#5a3517', -21, -2 + i*5, 42, 5); box('#a9743d', -20, -1 + i*5, 40, 3); }
+    box('#d9c7a0', -13, -2, 3, 20); box('#d9c7a0', 11, -2, 3, 20);
+    box('#5a3517', 12, -28, 2, 30); box('#f4f1e6', 14, -28 + Math.sin(gameTime*5), 12, 8);
+    box('#2c4a7c', -5, 2, 9, 7); box('#c0392b', -5, -9, 9, 12);
+    ctx.fillStyle = '#e0a878'; ctx.beginPath(); ctx.arc(-.5, -14, 5, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = '#e0a878'; ctx.lineWidth = 3; ctx.beginPath();
+    ctx.moveTo(-4, -6); ctx.lineTo(-11, -1);
+    ctx.moveTo(3, -6); ctx.lineTo(9 + Math.sin(gameTime*7)*3, -18); ctx.stroke();
+    ctx.restore();
+}
 function drawMoon(x, y, color, crater) {
     ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, 24, 0, Math.PI*2); ctx.fill();
     ctx.fillStyle = crater; ctx.beginPath(); ctx.arc(x-8, y-5, 6, 0, Math.PI*2); ctx.arc(x+9, y+8, 4, 0, Math.PI*2); ctx.fill();
@@ -4853,7 +4939,10 @@ function draw() {
     ctx.clearRect(0, 0, W, H);
     // Temblor de camara durante el rugido del Kraken (hundimiento y regeneracion)
     const _kr = (gameState === STATE.BATTLE && battleEnemy && battleEnemy.type === 'kraken' && battleEnemy.resurrect > 0) ? battleEnemy.resurrect : 0;
-    const _mag = _kr > 0 ? 3 + 5 * (1 - _kr / 600) : 0;
+    if (player.hp < hurt.hp - .01 && gameState !== STATE.MENU) hurt.t = gameTime;
+    hurt.hp = player.hp;
+    const _hit = Math.max(0, 1 - Math.abs(gameTime - hurt.t) / 1.8);
+    const _mag = (_kr > 0 ? 3 + 5 * (1 - _kr / 600) : 0) + _hit * _hit * 9;
     const _shX = _mag ? (Math.random() - 0.5) * 2 * _mag : 0;
     const _shY = _mag ? (Math.random() - 0.5) * 2 * _mag : 0;
     const getScr = (gx, gy) => ({ x: gx - player.gX + cx + _shX, y: gy - player.gY + cy + _shY });
@@ -4881,8 +4970,8 @@ function draw() {
     treasureSites.forEach(t => { const p = getScr(t.x, t.y); if (vis(p, 200)) drawSprite('island', p.x, p.y, t.radius * 2.6, 0, 1, true, FB.island); });
     wrecks.forEach(w => { const p = getScr(w.x, w.y); if (vis(p, 200)) { const sc = w.scale ?? 1, al = w.alpha ?? 1; drawSprite('wreck', p.x, p.y, 65 * sc, w.angle, al, true, FB.wreck); if (w.state === 'uninspected') { ctx.font = "16px Arial"; ctx.textAlign = "center"; ctx.fillText("💀", p.x, p.y - 48); } } });
     rocks.forEach(r => { const p = getScr(r.x, r.y); if (vis(p, 120)) drawSprite('rock', p.x, p.y, r.size * 2, 0, 1, true, FB.rock); });
-    floatChests.forEach(c => { if (!c.active) return; const p = getScr(c.x, c.y); if (vis(p, 120)) { ctx.font = "28px Arial"; ctx.textAlign = "center"; ctx.fillText("💰", p.x, p.y + 10); } });
-    castaways.forEach(c => { if (!c.active) return; const p = getScr(c.x, c.y); if (vis(p, 120)) { ctx.font = "28px Arial"; ctx.textAlign = "center"; ctx.fillText("🛟", p.x, p.y + 10); } });
+    floatChests.forEach(c => { if (!c.active) return; const p = getScr(c.x, c.y); if (vis(p, 120)) drawChest(p.x, p.y, c.x); });
+    castaways.forEach(c => { if (!c.active) return; const p = getScr(c.x, c.y); if (vis(p, 120)) drawCastaway(p.x, p.y, c.x); });
     whirlpools.forEach(w => { if (!w.active) return; const p = getScr(w.x, w.y); if (vis(p, 200)) { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(gameTime * 2); ctx.strokeStyle = 'rgba(52,152,219,0.8)'; ctx.lineWidth = 4; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(0, 0, 20 + i * 18, 0, Math.PI * 1.5); ctx.stroke(); } ctx.restore(); } });
     merchantShips.forEach(m => drawWake(m, m.x, m.y, m.size*1.1, getScr));
     enemies.forEach(e => { if (e.type !== 'kraken') drawWake(e, e.x, e.y, e.size*1.1, getScr); });
@@ -4958,7 +5047,6 @@ function draw() {
             ctx.drawImage(sprites.krakenHeadDead, -dw / 2, -dh / 2, dw, dh); ctx.restore();
         } else { const k = SPR[s.type] || 'shipMed'; drawSprite(k, p.x, p.y, s.size * 3 * s.scale, shipDrawAngle(s.type, s.angle), s.alpha, false, FB[k]); } }
     roamingSinkingShips.forEach(s => { const p = getScr(s.x, s.y), k = SPR[s.type] || 'shipMed'; if (vis(p, 200)) drawSprite(k, p.x, p.y, s.size * 3 * s.scale, shipDrawAngle(s.type, s.angle), s.alpha, false, FB[k]); });
-    explosions.forEach(e => { const p = getScr(e.x, e.y); ctx.fillStyle = e.color; ctx.fillRect(p.x, p.y, e.size, e.size); });
     projectiles.forEach(p => {
         const pos = getScr(p.x, p.y);
         const cbImg = p.hostile ? getCannonballRed() : sprites.uiCannonball;
@@ -4980,6 +5068,7 @@ function draw() {
     }
 
     drawAmbience(W, H);
+    drawImpacts(getScr, W, H);
 
     // Tormenta (beta 0.6.0): abarca todo el mapa; cambia lluvia y oscuridad según la zona
     if (storm && gameState !== STATE.MENU) {
