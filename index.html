@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<meta property="og:title" content="🏴‍☠️DREADWATER🏴‍☠️- beta 0.8.0">
+<meta property="og:title" content="🏴‍☠️DREADWATER🏴‍☠️- beta 0.9.0">
 <meta property="og:description" content="Navega aguas traicioneras, caza tesoros ocultos y enfréntate al legendario Barco Fantasma. En DREADWATER, el océano es tu tumba o tu gloria. ¿Te atreves a zarpar?">
 <meta property="og:image" content="https://raw.githubusercontent.com/dxgames/DREADWATER/main/images/UI/previsualizacion.jpg">
 <meta property="og:image:width" content="1200">
@@ -12,7 +12,7 @@
 <meta name="twitter:image" content="https://raw.githubusercontent.com/dxgames/DREADWATER/main/images/UI/previsualizacion.jpg">
 <link rel="icon" href="images/UI/Icono.png" type="image/png">
 <link rel="apple-touch-icon" href="images/UI/Icono.png">
-<title>DREADWATER beta 0.8.0 - DX GAMES</title>
+<title>DREADWATER beta 0.9.0 - DX GAMES</title>
 <style>
 body{margin:0;overflow:hidden;background:#2c3e50;touch-action:none;font-family:'Courier New',monospace;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 canvas{display:block;background:#3498db;image-rendering:pixelated}
@@ -358,7 +358,7 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
 <div id="map-screen" class="ui-layer" onclick="if(event.target===this)closeMap()">
     <div class="map-options">
         <h2>MAPA DE NAVEGACIÓN</h2>
-        <button class="btn-ui" onclick="closeMap()">▶ REANUDAR</button>        <button class="btn-ui" onclick="zoomMap(1.4)">＋ ACERCAR MAPA</button>        <button class="btn-ui" onclick="zoomMap(1/1.4)">－ ALEJAR MAPA</button>        <div style="color:#bdc3c7;font-size:12px;margin:4px 0 8px">Rueda, doble clic o pellizco para acercar; arrastra para mover</div>
+        <button class="btn-ui" onclick="closeMap()">▶ REANUDAR</button>        <div style="color:#bdc3c7;font-size:12px;margin:4px 0 8px">Rueda, doble clic o pellizco para acercar; arrastra para mover</div>
         <button class="btn-ui" onclick="togglePauseSettings()">⚙️ AJUSTES</button>
         <button class="btn-ui" onclick="goToMainMenu()">🏠 MENÚ PRINCIPAL</button>
         <button class="btn-ui" id="btn-clear-dest" onclick="clearDestination()" style="display:none">❌ QUITAR DESTINO</button>
@@ -523,7 +523,7 @@ h2{color:#f1c40f;text-align:center;margin:0 0 15px;text-shadow:2px 2px 0 #000;te
 // ============================================================
 // DREADWATER - DX GAMES
 // ============================================================
-const VERSION = 'beta 0.8.0';
+const VERSION = 'beta 0.9.0';
 const MINIMAP_SCALE = 0.85;   // tamaño visual del minimapa (1 = 150 px). No cambia el alcance ni los valores
 document.getElementById('ver').textContent = VERSION;
 
@@ -2067,10 +2067,10 @@ mapCanvas.addEventListener('mouseup', e => {
     mapDrag.mouse = null;
 });
 
-function drawTriangle(c, x, y, size, angle) {
+function drawTriangle(c, x, y, size, angle, color = '#bdc3c7') {
     c.save(); c.translate(x, y); c.rotate(angle); c.beginPath();
     c.moveTo(0, -size); c.lineTo(size / 1.5, size); c.lineTo(-size / 1.5, size); c.closePath();
-    c.fillStyle = "#bdc3c7"; c.fill(); c.lineWidth = 1; c.strokeStyle = "black"; c.stroke(); c.restore();
+    c.fillStyle = color; c.fill(); c.lineWidth = 1; c.strokeStyle = "black"; c.stroke(); c.restore();
 }
 function drawMapSprite(c, key, x, y, size, angle = 0, rotateShip = false, alpha = 1) {
     const img = sprites[key];
@@ -2097,45 +2097,60 @@ let mapTexturePattern = null;
 function makeMapTexture() {
     const c = document.createElement('canvas'); c.width = c.height = 512;
     const g = c.getContext('2d');
-    g.fillStyle = '#1a252f'; g.fillRect(0, 0, 512, 512);
+    g.fillStyle = '#d8bd87'; g.fillRect(0, 0, 512, 512);
     let seed = 21; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-    for (let i = 0; i < 520; i++) {
-        const x = rnd() * 512, y = rnd() * 512, r = 10 + rnd() * 48;
-        g.fillStyle = ['rgba(18,42,58,.32)','rgba(31,58,74,.28)','rgba(22,50,66,.30)','rgba(14,32,46,.34)'][i % 4];
-        g.beginPath(); g.ellipse(x, y, r, r * .55, rnd() * 3, 0, Math.PI * 2); g.fill();
+    const tiled = fn => { for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) fn(ox, oy); };
+    for (let i = 0; i < 110; i++) { // manchas de pergamino
+        const x = rnd()*512, y = rnd()*512, r = 20 + rnd()*80, col = i % 3 ? '140,95,45' : '250,232,188';
+        tiled((ox, oy) => {
+            const m = g.createRadialGradient(x+ox, y+oy, 0, x+ox, y+oy, r);
+            m.addColorStop(0, `rgba(${col},.16)`); m.addColorStop(1, `rgba(${col},0)`);
+            g.fillStyle = m; g.fillRect(x+ox-r, y+oy-r, r*2, r*2);
+        });
     }
-    for (let i = 0; i < 1800; i++) {
-        g.fillStyle = ['rgba(214,178,106,.20)','rgba(160,126,72,.18)','rgba(235,205,145,.15)'][i % 3];
-        g.fillRect(rnd() * 512, rnd() * 512, 2, 2);
+    for (let i = 0; i < 4200; i++) { g.fillStyle = i % 2 ? 'rgba(90,58,25,.16)' : 'rgba(255,245,210,.22)'; g.fillRect(rnd()*512, rnd()*512, 1 + rnd(), 1 + rnd()); }
+    g.strokeStyle = 'rgba(95,62,30,.28)'; g.lineWidth = 1.2;
+    for (let i = 0; i < 46; i++) { // olitas dibujadas a tinta
+        const x = 20 + rnd()*470, y = 20 + rnd()*470;
+        g.beginPath(); g.arc(x, y, 5, Math.PI, 0); g.arc(x + 10, y, 5, Math.PI, 0); g.stroke();
     }
-    g.lineWidth = 2;
-    for (let i = 0; i < 105; i++) {
-        const x = rnd() * 512, y = rnd() * 512, w = 16 + rnd() * 24, amp = 2 + rnd() * 4;
-        g.strokeStyle = i % 3 ? 'rgba(126,184,198,.34)' : 'rgba(214,178,106,.30)';
-        g.beginPath();
-        for (let j = 0; j <= 16; j++) { const t = j / 16, px = x - w / 2 + w * t, py = y + Math.sin(t * Math.PI * 2) * amp; j ? g.lineTo(px, py) : g.moveTo(px, py); }
-        g.stroke();
+    g.strokeStyle = 'rgba(95,62,30,.14)';
+    for (let i = 0; i <= 512; i += 128) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.moveTo(0, i); g.lineTo(512, i); g.stroke(); }
+    return mapCtx.createPattern(c, 'repeat');
+}
+function drawCompass(c, x, y, r) {
+    c.save(); c.translate(x, y); c.strokeStyle = '#4a2d14'; c.lineWidth = 1.2;
+    for (const k of [1, .72]) { c.beginPath(); c.arc(0, 0, r*k, 0, Math.PI*2); c.stroke(); }
+    for (let i = 7; i >= 0; i--) {
+        const L = i % 2 ? r*.7 : r*1.2;
+        c.save(); c.rotate(i*Math.PI/4);
+        for (const side of [-1, 1]) {
+            c.beginPath(); c.moveTo(0, -L); c.lineTo(side*r*.17, 0); c.lineTo(0, 0); c.closePath();
+            c.fillStyle = side < 0 ? '#4a2d14' : i ? '#e8d3a2' : '#a5281b'; c.fill(); c.stroke();
+        }
+        c.restore();
     }
-    g.strokeStyle = 'rgba(214,178,106,.10)'; g.lineWidth = 1;
-    for (let i = 0; i <= 512; i += 64) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(512, i); g.stroke(); }
-    const cx = 256, cy = 256;
-    g.strokeStyle = 'rgba(214,178,106,.30)'; g.fillStyle = 'rgba(214,178,106,.22)'; g.lineWidth = 2;
-    for (let k = 0; k < 8; k++) {
-        const a = k * Math.PI / 4, L = k % 2 ? 76 : 118, x2 = cx + Math.cos(a) * L, y2 = cy + Math.sin(a) * L;
-        g.beginPath(); g.moveTo(cx, cy); g.lineTo(x2, y2); g.stroke();
-        g.beginPath(); g.moveTo(x2, y2); g.lineTo(cx + Math.cos(a + 2.65) * 18, cy + Math.sin(a + 2.65) * 18); g.lineTo(cx + Math.cos(a - 2.65) * 18, cy + Math.sin(a - 2.65) * 18); g.closePath(); g.fill();
-    }
-    g.beginPath(); g.arc(cx, cy, 34, 0, Math.PI * 2); g.stroke();
-    g.beginPath(); g.arc(cx, cy, 7, 0, Math.PI * 2); g.fill();
-    return g.createPattern(c, 'repeat');
+    c.fillStyle = '#4a2d14'; c.font = 'bold 12px serif'; c.textAlign = 'center'; c.fillText('N', 0, -r*1.3);
+    c.restore();
+}
+function drawParchmentEdges(c, W, H) {
+    const m = c.createRadialGradient(W/2, H/2, Math.min(W,H)*.35, W/2, H/2, Math.hypot(W,H)*.55);
+    m.addColorStop(0, 'rgba(80,45,15,0)'); m.addColorStop(1, 'rgba(60,30,8,.7)');
+    c.fillStyle = m; c.fillRect(0, 0, W, H);
+    c.strokeStyle = '#4a2d14'; c.lineWidth = 3; c.strokeRect(6, 6, W - 12, H - 12);
+    c.lineWidth = 1; c.strokeRect(11, 11, W - 22, H - 22);
+    drawCompass(c, 48, H - 48, 24);
 }
 function drawFullMap() {
     if (!mapTexturePattern) mapTexturePattern = makeMapTexture();
-    mapCtx.fillStyle = mapTexturePattern || "#1a252f"; mapCtx.fillRect(0, 0, mapCanvas.width, mapCanvas.height);
+    mapCtx.fillStyle = mapTexturePattern || "#d8bd87"; mapCtx.fillRect(0, 0, mapCanvas.width, mapCanvas.height);
     mapCtx.save();
     const cx = mapCanvas.width / 2, cy = mapCanvas.height / 2, z = mapCam.zoom;
     mapCtx.translate(cx + mapCam.x, cy + mapCam.y); mapCtx.scale(z, z); mapCtx.translate(-cx, -cy);
     const scale = cx / 70000;
+    mapCtx.strokeStyle = 'rgba(95,62,30,.16)'; mapCtx.lineWidth = 1 / z; mapCtx.beginPath(); // líneas de rumbo
+    for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; mapCtx.moveTo(cx, cy); mapCtx.lineTo(cx + Math.cos(a) * cx * 3, cy + Math.sin(a) * cx * 3); }
+    mapCtx.stroke();
     if (storm) {
         mapCtx.fillStyle = 'rgba(185, 195, 208, 0.16)';
         mapCtx.fillRect(-mapCanvas.width * 4, -mapCanvas.height * 4, mapCanvas.width * 9, mapCanvas.height * 9);
@@ -2154,8 +2169,8 @@ function drawFullMap() {
         const label = isConq ? `🏴‍☠️ ${p.name} 🏴‍☠️` : p.name;
         mapCtx.save();
         if (isConq && reconquest[p.name]) mapCtx.globalAlpha = Math.sin(gameTime * 4) > 0 ? 1 : 0.35;
-        mapCtx.fillStyle = isConq ? "#f1c40f" : "#bdc3c7";
-        mapCtx.font = `${10 / z}px monospace`;
+        mapCtx.fillStyle = isConq ? "#8e1b10" : "#2e1a0a";
+        mapCtx.font = `bold ${10 / z}px serif`;
         mapCtx.textAlign = "center";
         mapCtx.fillText(label, mx, my - 15 / z);
         mapCtx.restore();
@@ -2188,12 +2203,13 @@ function drawFullMap() {
     if (rumorMark) { const mx = cx + rumorMark.x * scale, my = cy + rumorMark.y * scale; mapCtx.fillStyle = "red"; mapCtx.font = `bold ${16 / z}px Arial`; mapCtx.textAlign = "center"; mapCtx.fillText("X", mx, my + 5 / z); }
     if (destination) {
         const mx = cx + destination.x * scale, my = cy + destination.y * scale;
-        mapCtx.strokeStyle = "#f1c40f"; mapCtx.lineWidth = 2 / z; mapCtx.beginPath(); mapCtx.arc(mx, my, 9 / z, 0, Math.PI * 2); mapCtx.stroke();
+        mapCtx.strokeStyle = "#8e1b10"; mapCtx.lineWidth = 2 / z; mapCtx.beginPath(); mapCtx.arc(mx, my, 9 / z, 0, Math.PI * 2); mapCtx.stroke();
         mapCtx.textAlign = "center"; mapCtx.font = `${16 / z}px Arial`; mapCtx.fillText("📍", mx, my + 5 / z);
     }
     if (activeMission && activeMission.kind === 'caza') { const t = huntTargetEnemy(); if (t) { const mx = cx + t.x * scale, my = cy + t.y * scale; mapCtx.textAlign = "center"; mapCtx.font = `${16 / z}px Arial`; mapCtx.fillText("🎯", mx, my + 5 / z); } }
-    drawTriangle(mapCtx, cx + player.gX * scale, cy + player.gY * scale, 8 / z, player.angle);
+    drawTriangle(mapCtx, cx + player.gX * scale, cy + player.gY * scale, 8 / z, player.angle, '#c0392b');
     mapCtx.restore();
+    drawParchmentEdges(mapCtx, mapCanvas.width, mapCanvas.height);
 }
 canvas.addEventListener('click', e => {
     if (gameState !== STATE.ROAMING) return;
@@ -4623,14 +4639,32 @@ function update() {
 }
 
 // === DIBUJO ===
-function drawSprite(key, x, y, size, angle, alpha = 1, isStatic = false, fb = '#7f8c8d') {
+const silhouettes = new WeakMap();
+function silhouette(img) { // copia oscura y pequeña del sprite (al ampliarla queda difuminada)
+    let c = silhouettes.get(img);
+    if (!c) {
+        const k = Math.min(1, 44 / img.naturalHeight);
+        c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth*k)); c.height = Math.max(1, Math.round(img.naturalHeight*k));
+        const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
+        g.globalCompositeOperation = 'source-in'; g.fillStyle = '#021a33'; g.fillRect(0, 0, c.width, c.height);
+        silhouettes.set(img, c);
+    }
+    return c;
+}
+function drawSprite(key, x, y, size, angle, alpha = 1, isStatic = false, fb = '#7f8c8d', shade = false) {
     const img = sprites[key]; if (!img) return;
     const ok = img.complete && img.naturalWidth > 0;
     if (!ok && !img._err) return;                       // aún cargando
-    ctx.save(); ctx.translate(x, y); ctx.rotate(angle + (isStatic ? 0 : Math.PI)); ctx.globalAlpha = alpha;
+    if (ok && !isStatic && !shade) { // sombra sumergida: misma silueta, desplazada y ondulante
+        const w = Math.sin(gameTime*3 + angle*4);
+        drawSprite(key, x + 9 + w*1.5, y + 14 + w, size*(1.07 + w*.012), angle, alpha*.16, false, fb, true);
+        drawSprite(key, x + 7 + w, y + 11 + w*.7, size*(.98 + w*.008), angle, alpha*.28, false, fb, true);
+    }
+    const src = shade ? silhouette(img) : img;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(angle + (isStatic ? 0 : Math.PI)); ctx.globalAlpha = alpha; if (shade) ctx.imageSmoothingEnabled = true;
     if (ok) {
         const nf = ANIM_FRAMES[key];
-        if (nf) { const fw = img.naturalWidth / nf, f = Math.floor(gameTime / ANIM_STEP[key]) % nf; ctx.drawImage(img, f * fw, 0, fw, img.naturalHeight, -size / 2, -size / 2, size, size); }
+        if (nf) { const fw = (src.naturalWidth || src.width) / nf, f = Math.floor(gameTime / ANIM_STEP[key]) % nf; ctx.drawImage(src, f * fw, 0, fw, src.naturalHeight || src.height, -size / 2, -size / 2, size, size); }
         else if (img._isSkin) {
             const pImg = sprites.player;
             const targetW = (pImg && pImg._bbox) ? size * (pImg._bbox.w / pImg.naturalWidth) : size * 0.34;
@@ -4640,9 +4674,9 @@ function drawSprite(key, x, y, size, angle, alpha = 1, isStatic = false, fb = '#
             const drawH = b ? targetH * (img.naturalHeight / b.h) : targetH;
             const cxN = b ? (b.x + b.w / 2) / img.naturalWidth : 0.5;
             const cyN = b ? (b.y + b.h / 2) / img.naturalHeight : 0.5;
-            ctx.drawImage(img, -cxN * drawW, -cyN * drawH, drawW, drawH);
+            ctx.drawImage(src, -cxN * drawW, -cyN * drawH, drawW, drawH);
         }
-        else ctx.drawImage(img, -size / 2, -size / 2, size, size);
+        else ctx.drawImage(src, -size / 2, -size / 2, size, size);
     }
     else {                                              // respaldo si la imagen no carga
         ctx.fillStyle = fb; ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.beginPath();
@@ -4920,10 +4954,6 @@ function drawGraphicsEnhancements(W, H, getScr) {
     }
     if (graphics.waterFx) {
         ctx.save();
-        // Sombra de contacto sencilla bajo el barco del jugador.
-        const shadow = ctx.createRadialGradient(CX(), CY()+13, 2, CX(), CY()+13, quality === 'low' ? 22 : quality === 'medium' ? 38 : 52);
-        shadow.addColorStop(0, quality === 'high' ? 'rgba(0,0,0,.34)' : 'rgba(0,0,0,.22)'); shadow.addColorStop(1,'rgba(0,0,0,0)');
-        ctx.fillStyle = shadow; ctx.beginPath(); ctx.ellipse(CX(),CY()+13,quality === 'low' ? 22 : quality === 'medium' ? 38 : 52,quality === 'high' ? 13 : 10,0,0,Math.PI*2); ctx.fill();
         ctx.restore();
     }
     if (graphics.cannonFlash && lastCannonFlash && gameTime - lastCannonFlash.time < (quality === 'high' ? 8 : 5)) {
